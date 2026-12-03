@@ -7,9 +7,9 @@
 // walk chains of segments. A node ends a chain (a "break") when it is a dead
 // end, a junction of 3+ segments, or the street changes name/class/structure.
 
-/** highway values we keep by default. Mirrors the Python version, which dropped
- * paths, footways, steps and parking aisles. Motorways are excluded because
- * they aren't open to cyclists or runners. */
+/** highway values we keep by default. Paths, footways and steps are left out,
+ * and isRoad() also drops parking aisles. Motorways are excluded because they
+ * aren't open to cyclists or runners. */
 export const DEFAULT_HIGHWAYS = [
   "trunk",
   "primary",

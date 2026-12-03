@@ -1,6 +1,4 @@
 // Named regions. Bounding boxes are [west, south, east, north] in degrees.
-// These mirror the WHERE table in street-grades/find_intersections.py, with the
-// min/max corners normalized (the Python table has some swapped corners).
 
 export const REGIONS = {
   sf: {

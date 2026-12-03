@@ -1,8 +1,8 @@
 // Grade metrics for a block, computed from a sampled elevation profile.
 //
-// The Python version used only the two endpoint elevations. Here we sample
-// along the whole block, smooth the profile, and report several numbers so one
-// noisy pixel at an endpoint can't dominate a short block.
+// Rather than use only the two endpoint elevations, we sample along the whole
+// block, smooth the profile, and report several numbers so one noisy pixel at
+// an endpoint can't dominate a short block.
 
 import { bearing, compass, densify } from "./geo.js";
 
