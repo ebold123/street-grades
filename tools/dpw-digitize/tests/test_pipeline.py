@@ -160,47 +160,81 @@ def test_reversed_cnn_line_is_reoriented(tmp_path):
 
 
 class FailingEngine(FakeEngine):
-    """Stands in for LiveText breaking: reads correctly for a while, then raises."""
+    """Stands in for the second engine breaking: reads correctly for a while, then raises."""
 
     def __init__(self, table=None, good_calls: int = 0):
-        super().__init__(table or {}, name="fake-livetext")
+        super().__init__(table or {}, name="fake-tesseract")
         self.calls = 0
         self.good_calls = good_calls
 
     def read(self, image):
         self.calls += 1
         if self.calls > self.good_calls:
-            raise RuntimeError("VKCImageAnalyzer unavailable")
+            raise RuntimeError("tesseract crashed")
         return super().read(image)
 
 
-def test_read_carries_on_when_livetext_fails(tmp_path):
+def test_read_carries_on_when_the_second_engine_fails(tmp_path):
     s = synth.build(tmp_path, sheet=SHEET)
     w = s.work
     prep.run(w, SHEET)
     georef.run(w, SHEET)
     detect.run(w, SHEET)
     table = synth.fake_table(w, SHEET, s.truth)
-    msg = read.run(w, SHEET, engines=[FakeEngine(table, "fake-accurate"), FailingEngine(table, good_calls=24)])
-    assert "fake-livetext failed" in msg
+    msg = read.run(w, SHEET, engines=[FakeEngine(table, "fake-rapidocr"), FailingEngine(table, good_calls=24)])
+    assert "fake-tesseract failed" in msg
     data = w.read_step(SHEET, "read")
     status = {e["name"]: e["status"] for e in data["engines"]}
-    assert status["fake-accurate"] == "ok"
-    assert status["fake-livetext"].startswith("failed at crop")
+    assert status["fake-rapidocr"] == "ok"
+    assert status["fake-tesseract"].startswith("failed at crop")
     assert all(r["agree"] is not False for r in data["results"])
     assert data["results"][0]["agree"] is True  # both engines read it
-    assert data["results"][-1]["agree"] is None  # read after LiveText dropped out
+    assert data["results"][-1]["agree"] is None  # read after Tesseract dropped out
     attach.run(w, SHEET)
     check.run(w, SHEET, dem=False)
     items = w.read_step(SHEET, "check")["items"]
     assert {i["status"] for i in items if i["id"] != "title"} == {"pass"}
 
 
-def test_read_stops_when_the_accurate_mode_fails(tmp_path):
+def test_read_stops_when_the_primary_engine_fails(tmp_path):
     s = synth.build(tmp_path, sheet=SHEET)
     w = s.work
     prep.run(w, SHEET)
     georef.run(w, SHEET)
     detect.run(w, SHEET)
     with pytest.raises(RuntimeError):
-        read.run(w, SHEET, engines=[FailingEngine(), FakeEngine({}, "fake-livetext")])
+        read.run(w, SHEET, engines=[FailingEngine(), FakeEngine({}, "fake-tesseract")])
+
+
+def test_report_answer_key_and_auto_export(tmp_path):
+    from dpw_digitize import report
+
+    def misread(table):
+        cid = next(k for k, v in table.items() if k.startswith("c"))
+        table[cid] = "999"
+
+    s, w = run_until_check(tmp_path, table_edit=misread)
+    data = report.write(w, SHEET)
+    assert data["stopped_at"] is None
+    assert data["georef"]["status"] == "ok"
+    assert data["detect"]["found"]["circle"] >= 16
+    assert data["attach"]["nodes"] == 16
+    assert data["check"]["flag"] >= 1 and data["check"]["pass"] > 0
+    assert any(u["value_read"] == 999.0 for u in data["unresolved"])
+    assert (w.sheet_dir(SHEET) / "report.html").exists()
+    md = report.summary_markdown([data])
+    assert f"| {SHEET} | ok" in md
+
+    key = report.answer_key(w, SHEET)
+    rows = list(csv.DictReader(key.open()))
+    assert {r["correct_value"] for r in rows} == {""}
+    assert any(r["value_read"] == "999.0" and r["status"] == "flag" for r in rows)
+
+    out = tmp_path / "out"
+    manifest = export.export(w, out, auto=True)
+    assert manifest["mode"].startswith("auto")
+    nodes = list(csv.DictReader((out / "nodes.csv").open()))
+    assert nodes and all(n["reviewed_by"] == "auto-check" for n in nodes)
+    assert "999.0" not in {n["elev_ft"] for n in nodes}  # the flagged misread is left out
+    # Without --auto, an unreviewed sheet is not exported at all.
+    assert export.export(w, tmp_path / "out2")["not_exported"] == [SHEET]

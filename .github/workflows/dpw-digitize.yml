@@ -1,0 +1,201 @@
+name: DPW digitize
+
+# Digitizes SF Public Works' grade-map sheets with tools/dpw-digitize, on Linux only.
+#   - Manual runs (Actions tab > DPW digitize > Run workflow): choose the sheets ("all"
+#     for every sheet) and whether to publish. Publishing creates a GitHub Release
+#     tagged dpw-<date>-r<run number> with the CSVs and MANIFEST.json attached.
+#   - Pull requests that touch the tool: run sheets 011 and 090, post the summary as a
+#     PR comment, publish nothing.
+#
+# Jobs: plan (index + CNN snapshot once, split the sheets into shards) -> digitize
+# (one job per shard, in parallel) -> publish (merge the shards, re-run the check
+# across them, export, summarize, and release when asked).
+#
+# Nothing is committed to the repo. Working files (crops, reports, answer keys) are
+# uploaded as workflow artifacts and kept for 90 days.
+
+on:
+  workflow_dispatch:
+    inputs:
+      sheets:
+        description: 'Sheet numbers separated by spaces, or "all"'
+        required: true
+        default: "011 090"
+      shard_size:
+        description: "Sheets per parallel job"
+        required: true
+        default: "12"
+      publish:
+        description: "Publish the CSVs as a GitHub Release"
+        type: boolean
+        default: false
+  pull_request:
+    paths:
+      - "tools/dpw-digitize/**"
+      - ".github/workflows/dpw-digitize.yml"
+
+permissions:
+  contents: read
+
+concurrency:
+  group: dpw-digitize-${{ github.ref }}
+  cancel-in-progress: true
+
+env:
+  DPW_WORK: ${{ github.workspace }}/dpw-work
+  SHEETS: ${{ inputs.sheets || '011 090' }}
+  SHARD_SIZE: ${{ inputs.shard_size || '12' }}
+
+defaults:
+  run:
+    working-directory: tools/dpw-digitize
+
+jobs:
+  test:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Tesseract
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: tools/dpw-digitize/uv.lock
+      - run: uv sync --locked
+      - run: uv run pytest -q
+
+  plan:
+    runs-on: ubuntu-24.04
+    timeout-minutes: 15
+    outputs:
+      shards: ${{ steps.plan.outputs.shards }}
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: tools/dpw-digitize/uv.lock
+      - run: uv sync --locked
+      - name: Fetch the sheet index and a CNN snapshot for every shard to share
+        run: uv run dpw-digitize shared
+      - name: Split the sheets into shards
+        id: plan
+        run: |
+          shards=$(uv run dpw-digitize plan "$SHEETS" --shard-size "$SHARD_SIZE")
+          echo "$shards"
+          echo "shards=$shards" >> "$GITHUB_OUTPUT"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: shared
+          path: |
+            ${{ env.DPW_WORK }}/index
+            ${{ env.DPW_WORK }}/cnn
+          retention-days: 90
+
+  digitize:
+    needs: plan
+    name: digitize ${{ matrix.shard.id }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 340
+    strategy:
+      fail-fast: false
+      matrix:
+        shard: ${{ fromJSON(needs.plan.outputs.shards) }}
+    steps:
+      - uses: actions/checkout@v4
+      - name: Install Tesseract
+        run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: tools/dpw-digitize/uv.lock
+      - run: uv sync --locked
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared
+          path: ${{ env.DPW_WORK }}
+      # A convenience, not a store of record: anything evicted is downloaded or read again.
+      - uses: actions/cache@v4
+        with:
+          path: |
+            ${{ env.DPW_WORK }}/tif
+            ${{ env.DPW_WORK }}/ocr-cache
+            ${{ env.DPW_WORK }}/dem-cache
+          key: dpw-work-${{ matrix.shard.id }}-${{ github.run_id }}
+          restore-keys: dpw-work-${{ matrix.shard.id }}-
+      - name: Mirror, prep, georef, detect, read, attach, check
+        run: uv run dpw-digitize run ${{ matrix.shard.sheets }} --tifs-only
+      - name: Report
+        if: always()
+        run: |
+          uv run dpw-digitize report ${{ matrix.shard.sheets }} --title "${{ matrix.shard.id }}"
+          uv run dpw-digitize answer-key ${{ matrix.shard.sheets }}
+          cat "$DPW_WORK/summary.md" >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: sheets-${{ matrix.shard.id }}
+          path: |
+            ${{ env.DPW_WORK }}/sheets
+            !${{ env.DPW_WORK }}/sheets/**/*.tif
+          retention-days: 90
+
+  publish:
+    needs: [plan, digitize]
+    if: always() && needs.plan.result == 'success'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 60
+    permissions:
+      contents: write
+      pull-requests: write
+    steps:
+      - uses: actions/checkout@v4
+      - uses: astral-sh/setup-uv@v6
+        with:
+          enable-cache: true
+          cache-dependency-glob: tools/dpw-digitize/uv.lock
+      - run: uv sync --locked
+      - uses: actions/download-artifact@v4
+        with:
+          name: shared
+          path: ${{ env.DPW_WORK }}
+      - uses: actions/download-artifact@v4
+        with:
+          pattern: sheets-*
+          merge-multiple: true
+          path: ${{ env.DPW_WORK }}/sheets
+      - name: Re-run the check across every shard (shared nodes on neighbouring sheets)
+        run: uv run dpw-digitize check --force
+      - name: Report
+        run: |
+          uv run dpw-digitize report --title "DPW digitize: $SHEETS" --summary "$RUNNER_TEMP/summary.md"
+          echo "" >> "$RUNNER_TEMP/summary.md"
+          echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} (reports, crops and answer keys are in its artifacts)" >> "$RUNNER_TEMP/summary.md"
+          cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Export (values that passed the check)
+        run: uv run dpw-digitize export --auto --out "$RUNNER_TEMP/release"
+      - uses: actions/upload-artifact@v4
+        with:
+          name: dpw-run
+          path: |
+            ${{ runner.temp }}/release
+            ${{ runner.temp }}/summary.md
+            ${{ env.DPW_WORK }}/sheets/*/report.json
+            ${{ env.DPW_WORK }}/sheets/*/report.html
+            ${{ env.DPW_WORK }}/sheets/*/answer_key.csv
+          retention-days: 90
+      - name: Comment on the pull request
+        if: github.event_name == 'pull_request'
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file "$RUNNER_TEMP/summary.md"
+      - name: Publish a GitHub Release
+        if: github.event_name == 'workflow_dispatch' && inputs.publish
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          tag="dpw-$(date -u +%Y-%m-%d)-r${{ github.run_number }}"
+          gh release create "$tag" "$RUNNER_TEMP"/release/* \
+            --repo "${{ github.repository }}" --target "${{ github.sha }}" \
+            --title "DPW grades $tag" --notes-file "$RUNNER_TEMP/summary.md"

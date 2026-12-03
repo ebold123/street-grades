@@ -205,8 +205,11 @@ def run(work: Work, sheet: str) -> str:
 
     crops_dir = work.sheet_dir(sheet) / "crops"
     candidates: list[dict] = []
+    found = {"circle": 0, "box": 0, "text": 0}
+    skipped = {"text_off_street": 0}
 
     def add(kind: str, box: list[int], center_px, extra: dict, rotate: float = 0.0) -> None:
+        found[kind] += 1
         cid = f"{kind[0]}{len(candidates):04d}"
         xy = tuple(apply(affine, np.array([center_px]))[0])
         placed = assign(xy, segments)
@@ -221,6 +224,7 @@ def run(work: Work, sheet: str) -> str:
             entry.update(segment=None, station_ft=None, offset_ft=None)
         entry["near_node"] = _near_node(network, xy, segments)
         if kind == "text" and not placed:
+            skipped["text_off_street"] += 1
             return  # words off every street are names or notes about lots; not read
         entry["rotate_deg"] = round(rotate, 2)
         entry["crop"] = f"crops/{cid}.png"
@@ -244,9 +248,11 @@ def run(work: Work, sheet: str) -> str:
             ticks.append({"segment": seg.cnn, "station_ft": station,
                           "center_px": apply(inverse, np.array([p]))[0].round(1).tolist()})
 
-    work.write_step(sheet, "detect", {"segments": seg_info, "candidates": candidates, "ticks": ticks})
+    work.write_step(sheet, "detect", {"segments": seg_info, "candidates": candidates, "ticks": ticks,
+                                      "found": found, "skipped": skipped})
     counts = {k: sum(1 for c in candidates if c["kind"] == k) for k in ("circle", "box", "text")}
-    return f"{len(segments)} segments, {counts['circle']} circles, {counts['box']} boxes, {counts['text']} text, {len(ticks)} ticks"
+    return (f"{len(segments)} segments, {counts['circle']} circles, {counts['box']} boxes, {counts['text']} text "
+            f"({skipped['text_off_street']} more off every street, not read), {len(ticks)} ticks")
 
 
 def _near_node(network, xy, segments) -> int | None:

@@ -39,3 +39,26 @@ def test_sheet_011_circles():
     circles = find_circles(ink)
     # 32 intersections plus four centre-block crests (157, 270, 294, 239)
     assert 34 <= len(circles) <= 38
+
+
+def test_sheet_011_circles_read_with_rapidocr(tmp_path):
+    """The Filbert St elevations (280 at Hyde, 270 mid-block, 205 at Leavenworth) read correctly."""
+    pytest.importorskip("rapidocr")
+    import cv2
+
+    from dpw_digitize.detect import save_crop
+    from dpw_digitize.read import RapidEngine, parse
+
+    ink = sheet("011")
+    engine = RapidEngine()
+    values = set()
+    for i, c in enumerate(find_circles(ink)):
+        c = c.as_dict()
+        r = c["r"] * 0.78
+        path = tmp_path / f"c{i}.png"
+        save_crop(ink, [int(c["x"] - r), int(c["y"] - r), int(c["x"] + r), int(c["y"] + r)], path)
+        for text, conf in engine.read(cv2.imread(str(path), cv2.IMREAD_GRAYSCALE)):
+            label, value = parse(text, "circle")
+            if label == "elevation":
+                values.add(value)
+    assert {280.0, 270.0, 205.0} <= values

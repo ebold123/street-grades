@@ -90,14 +90,37 @@ def fetch_cnn(work: Work, http: httpx.Client) -> dict:
     return meta
 
 
-def mirror(work: Work, *, force: bool = False, sheets: list[str] | None = None, delay: float = 1.0) -> dict:
-    """Mirror everything. With sheets given, only those TIFFs are fetched."""
-    index_path = work.index_dir / "index.json"
-    index = read_json(index_path) if index_path.exists() else {}
+def index_names(work: Work) -> list[str]:
+    """Sheet names from an index already on disk."""
+    data = read_json(work.index_dir / "keymap_2227.geojson")
+    return sorted({str(f["properties"][SHEET_FIELD]).strip() for f in data["features"]})
+
+
+def shared(work: Work, *, force: bool = False) -> list[str]:
+    """Fetch the index and the CNN snapshot once, for every shard of a run to share."""
     with client() as http:
         names = fetch_index(work, http)
         if force or not (work.cnn_dir / "streets.geojson").exists():
             fetch_cnn(work, http)
+    return names
+
+
+def mirror(work: Work, *, force: bool = False, sheets: list[str] | None = None, delay: float = 1.0,
+           tifs_only: bool = False) -> dict:
+    """Mirror everything. With sheets given, only those TIFFs are fetched.
+
+    tifs_only uses the index and CNN snapshot already in the work folder (fetched once
+    by the run's plan job) so every shard of a run sees the same snapshot.
+    """
+    index_path = work.index_dir / "index.json"
+    index = read_json(index_path) if index_path.exists() else {}
+    with client() as http:
+        if tifs_only:
+            names = index_names(work)
+        else:
+            names = fetch_index(work, http)
+            if force or not (work.cnn_dir / "streets.geojson").exists():
+                fetch_cnn(work, http)
         wanted = [sheet_slug(s) for s in sheets] if sheets else names
         by_slug = {sheet_slug(n): n for n in names}
         for i, slug in enumerate(wanted):

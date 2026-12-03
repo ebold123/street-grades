@@ -1,4 +1,9 @@
-"""export: write the curated dataset for fully reviewed sheets.
+"""export: write the curated dataset.
+
+By default only fully reviewed sheets are written. With auto=True (--auto), every
+checked sheet is written, keeping only the values that passed the check (plus any
+review decisions); reviewed_by is "auto-check" for those rows. The Actions workflow
+publishes this as a GitHub Release until the solver replaces it.
 
 Files (in data/sf-dpw/ at the repo root unless --out says otherwise):
 
@@ -51,7 +56,7 @@ def _box(it: dict) -> str:
     return " ".join(str(int(v)) for v in it["px_box"]) if it.get("px_box") else ""
 
 
-def export(work: Work, out: Path | None = None) -> dict:
+def export(work: Work, out: Path | None = None, *, auto: bool = False) -> dict:
     out = out or default_out()
     network = load_network(work.cnn_dir / "streets.geojson")
     index = read_json(work.index_dir / "index.json") if (work.index_dir / "index.json").exists() else {}
@@ -61,7 +66,8 @@ def export(work: Work, out: Path | None = None) -> dict:
     skipped = []
     for sheet in work.sheets_with("check"):
         result = compute(work, sheet, network=network)
-        if not is_complete(work, sheet, result):
+        complete = is_complete(work, sheet, result)
+        if not complete and not auto:
             skipped.append(sheet)
             continue
         review = load(work, sheet)
@@ -75,11 +81,13 @@ def export(work: Work, out: Path | None = None) -> dict:
                 breaks_by_seg.setdefault(it["segment"], []).append(float(it["station_ft"]))
         for it in items:
             d = decisions.get(it["id"], {})
+            if not (complete or d or it["status"] == "pass"):
+                continue  # auto mode: unreviewed values that did not pass are left out
             if it["kind"] == "node" and it["value"] is not None:
                 rows["nodes.csv"].append({
                     "cnn": it["node"], "elev_ft": it["value"], "sheet": sheet, "px_box": _box(it),
                     "confidence": 1.0 if d.get("action") == "correct" else it.get("confidence"),
-                    "reviewed_by": d.get("reviewer"), "reviewed_at": d.get("at"),
+                    "reviewed_by": d.get("reviewer") or ("" if complete else "auto-check"), "reviewed_at": d.get("at"),
                 })
             elif it["kind"] == "break" and it["value"] is not None and it["segment"] is not None:
                 seg = network.segments[it["segment"]]
@@ -133,8 +141,9 @@ def export(work: Work, out: Path | None = None) -> dict:
         "cnn_snapshot": read_json(snapshot) if snapshot.exists() else None,
         "ocr_engines": list(engines.values()),
         "counts": {name: len(r) for name, r in rows.items()},
+        "mode": "auto (values that passed the check)" if auto else "reviewed",
         "sheets": manifest_sheets, "not_exported": skipped,
-        "units": {"elevation": "ft (sheet datum, most likely the old City Datum)",
+        "units": {"elevation": "ft, the sheets' old City Datum (NAVD88 - 11.35 ft)",
                   "station": "ft along the centreline from from_node_cnn", "width": "ft"},
     }
     write_json(out / "MANIFEST.json", manifest)

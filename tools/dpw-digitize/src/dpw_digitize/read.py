@@ -1,27 +1,30 @@
-"""read: OCR each candidate crop with Apple's Vision framework (through ocrmac).
+"""read: OCR each candidate crop with two independent open-source engines.
 
-OpenCV finds the numbers but can't read them. Vision reads each crop on-device in
-two modes, "accurate" and LiveText, with language correction off where the
-installed ocrmac allows it. Each crop is tried in four orientations. A reading only
-counts if it matches the pattern for its kind (elevations are 2-3 digits; grades
-need a % sign or two decimals; dimensions need a foot mark or two decimals).
-When the two modes disagree, both are kept and the confidence drops.
+OpenCV finds the numbers but can't read them. Two engines read each crop:
 
-If LiveText can't start (it needs macOS 14) or fails partway through a sheet, the
-step carries on with the accurate mode alone and records why in read.json; those
-readings have nothing to be compared against, so their "agree" is null. If the
-accurate mode fails, the step stops.
+  - RapidOCR: PaddleOCR's recognition model on ONNX Runtime (CPU). It reads the
+    hand lettering well and is the primary engine.
+  - Tesseract (through pytesseract), single-line mode with a digits-and-symbols
+    whitelist. Weaker on handwriting, but independent of RapidOCR, so when the two
+    agree the reading is very likely right.
 
-Results are cached in ~/dpw-work/ocr-cache/ by crop hash, rotation and engine
-version, so re-runs only read new crops.
+Each crop is tried in four orientations. A reading only counts if it matches the
+pattern for its kind (elevations are 2-3 digits; grades need a % sign or two
+decimals; dimensions need a foot mark or two decimals). Every engine's reading is
+kept in read.json as a candidate; the combined result records whether they agree.
+
+If Tesseract is missing or fails partway through a sheet, the step carries on with
+RapidOCR alone and records why in read.json; those readings have nothing to be
+compared against, so their "agree" is null. If RapidOCR fails, the step stops.
+
+Results are cached in <work>/ocr-cache/ by crop hash, rotation and engine version,
+so re-runs only read new crops.
 """
 
 from __future__ import annotations
 
 import hashlib
-import inspect
 import json
-import platform
 import re
 from dataclasses import dataclass
 from pathlib import Path
@@ -42,44 +45,48 @@ class Engine(Protocol):
     def read(self, image: np.ndarray) -> list[tuple[str, float]]: ...
 
 
-class VisionEngine:
-    """Apple Vision via ocrmac. mode: 'accurate' (Vision framework) or 'livetext'."""
+class RapidEngine:
+    """RapidOCR recognition only (no text detection: each crop is one label)."""
 
-    def __init__(self, mode: str):
-        if platform.system() != "Darwin":
-            raise RuntimeError("the read step needs macOS (Apple's Vision framework)")
-        try:
-            from ocrmac import ocrmac  # type: ignore
-        except ImportError as err:  # pragma: no cover - macOS only
-            raise RuntimeError("ocrmac is not installed; run 'uv sync' on macOS") from err
+    name = "rapidocr"
+
+    def __init__(self):
         import importlib.metadata as md
 
-        self._ocrmac = ocrmac
-        self.mode = mode
-        self.name = f"vision-{mode}"
-        self.version = f"ocrmac {md.version('ocrmac')} / macOS {platform.mac_ver()[0]}"
-        params = inspect.signature(ocrmac.OCR.__init__).parameters
-        self._kwargs: dict = {"language_preference": ["en-US"]}
-        if mode == "livetext":
-            self._kwargs["framework"] = "livetext"
-        else:
-            self._kwargs["recognition_level"] = "accurate"
-            if "framework" in params:
-                self._kwargs["framework"] = "vision"
-        self.language_correction = "on (not configurable in this ocrmac version)"
-        for key in ("use_language_correction", "language_correction", "uses_language_correction"):
-            if key in params:
-                self._kwargs[key] = False
-                self.language_correction = "off"
-                break
-        self._kwargs = {k: v for k, v in self._kwargs.items() if k in params}
+        from rapidocr import RapidOCR  # imported here so tests need not load the model
 
-    def read(self, image: np.ndarray) -> list[tuple[str, float]]:  # pragma: no cover - macOS only
-        from PIL import Image
+        self._ocr = RapidOCR(params={"Global.log_level": "error"})
+        self.version = f"rapidocr {md.version('rapidocr')} / onnxruntime {md.version('onnxruntime')}"
+        self.language_correction = "n/a"
 
-        pil = Image.fromarray(image).convert("RGB")
-        results = self._ocrmac.OCR(pil, **self._kwargs).recognize()
-        return [(str(r[0]), float(r[1])) for r in results]
+    def read(self, image: np.ndarray) -> list[tuple[str, float]]:
+        result = self._ocr(image, use_det=False, use_cls=False, use_rec=True)
+        return [(str(t), float(s)) for t, s in zip(result.txts or (), result.scores or ()) if str(t).strip()]
+
+
+class TesseractEngine:
+    """Tesseract in single-line mode, restricted to the characters labels use."""
+
+    name = "tesseract"
+    # No apostrophe here: pytesseract splits the config with shlex. Widths still parse
+    # from their two decimals.
+    CONFIG = "--psm 7 -c tessedit_char_whitelist=0123456789.%"
+
+    def __init__(self):
+        import pytesseract
+
+        self._tess = pytesseract
+        self.version = f"tesseract {pytesseract.get_tesseract_version()}"  # raises if not installed
+        self.language_correction = "off (whitelist)"
+
+    def read(self, image: np.ndarray) -> list[tuple[str, float]]:
+        padded = cv2.copyMakeBorder(image, 12, 12, 12, 12, cv2.BORDER_CONSTANT, value=255)
+        data = self._tess.image_to_data(padded, config=self.CONFIG, output_type=self._tess.Output.DICT)
+        words = [(w, float(c)) for w, c in zip(data["text"], data["conf"]) if str(w).strip() and float(c) >= 0]
+        if not words:
+            return []
+        text = "".join(w for w, _ in words)
+        return [(text, min(c for _, c in words) / 100.0)]
 
 
 class FakeEngine:
@@ -106,6 +113,7 @@ class FakeEngine:
 
 ELEV_RE = re.compile(r"^\(?(\d{1,3}(?:\.\d{1,2})?)\)?$")
 GRADE_RE = re.compile(r"^(\d{1,2}(?:\.\d{1,2})?)\s*%$|^(\d{1,2}\.\d{2})$")
+MAX_GRADE_NO_SIGN = 40.0  # "68.75" with no % or foot mark is a width, not a grade
 FEET_RE = re.compile(r"^(\d{1,3}(?:\.\d{1,2})?)\s*['’′]$|^(\d{2,3}\.\d{2})$")
 SEE_RE = re.compile(r"\bSEE\b|\bQ\s*-\s*\d", re.I)
 CENTER_RE = re.compile(r"CENTER|BLOCK", re.I)
@@ -131,7 +139,7 @@ def parse(text: str, kind: str) -> tuple[str, float | str | None]:
     if SEE_RE.search(t):
         return "see", re.sub(r"\s+", " ", t.upper()).strip()
     m = GRADE_RE.match(t)
-    if m:
+    if m and (m.group(1) or float(m.group(2)) < MAX_GRADE_NO_SIGN):
         return "grade", float(m.group(1) or m.group(2))
     m = FEET_RE.match(t)
     if m:
@@ -197,20 +205,27 @@ def _slug(text: str) -> str:
     return re.sub(r"[^A-Za-z0-9.]+", "_", text)
 
 
-def combine(readings: list[Reading]) -> dict:
-    """Merge the per-engine readings into one result with a confidence."""
+def combine(readings: list[Reading | None]) -> dict:
+    """Merge the per-engine readings into one result with a confidence.
+
+    agree is True when every engine that ran read the same value, False when two
+    engines read different values, and None when only one engine produced a reading
+    (or only one engine ran): then there is nothing to compare it against.
+    """
     found = [r for r in readings if r is not None]
     if not found:
         return {"label": "none", "value": None, "confidence": 0.0, "agree": None, "readings": []}
     values = {(r.label, r.value) for r in found}
     best = max(found, key=_rank)
-    if len(readings) == 1:
-        # Only one engine ran (LiveText unavailable): nothing to compare against.
+    if len(found) == 1:
         agree = None
-        confidence = best.conf
+        confidence = best.conf if len(readings) == 1 else best.conf * 0.8
+    elif len(values) == 1:
+        agree = True
+        confidence = max(r.conf for r in found)
     else:
-        agree = len(values) == 1 and len(found) == len(readings)
-        confidence = min(r.conf for r in found) if agree else best.conf * 0.5
+        agree = False
+        confidence = best.conf * 0.5
     return {
         "label": best.label,
         "value": best.value,
@@ -222,18 +237,18 @@ def combine(readings: list[Reading]) -> dict:
 
 
 def default_engines() -> tuple[list, dict[str, str]]:
-    """Vision's accurate mode, plus LiveText when it can start.
+    """RapidOCR, plus Tesseract when it is installed.
 
     Returns (engines, problems): problems maps an engine name to why it was left out.
-    The accurate mode is required; without it the step cannot read anything.
+    RapidOCR is required; without it the step cannot read anything.
     """
-    engines = [VisionEngine("accurate")]
+    engines = [RapidEngine()]
     problems: dict[str, str] = {}
     try:
-        engines.append(VisionEngine("livetext"))
-    except Exception as err:  # e.g. macOS older than 14, or an ocrmac without LiveText
-        problems["vision-livetext"] = f"unavailable: {type(err).__name__}: {err}"
-        log(f"read: LiveText unavailable ({err}); reading with Vision's accurate mode only")
+        engines.append(TesseractEngine())
+    except Exception as err:  # e.g. the tesseract binary is not installed
+        problems["tesseract"] = f"unavailable: {type(err).__name__}: {err}"
+        log(f"read: Tesseract unavailable ({err}); reading with RapidOCR only")
     return engines, problems
 
 

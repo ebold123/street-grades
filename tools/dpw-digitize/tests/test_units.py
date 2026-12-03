@@ -73,8 +73,9 @@ def test_combine_lowers_confidence_on_disagreement():
     assert merged["value"] == 230.0
     assert merged["confidence"] == pytest.approx(0.475)
     same = combine([a, Reading("b", 0, "280", 0.8, "elevation", 280.0)])
-    assert same["agree"] is True and same["confidence"] == pytest.approx(0.8)
-    assert combine([a, None])["agree"] is False
+    assert same["agree"] is True and same["confidence"] == pytest.approx(0.9)
+    alone = combine([a, None])  # the second engine read nothing
+    assert alone["agree"] is None and alone["confidence"] == pytest.approx(0.72)
 
 
 def test_sheet_slug():
@@ -84,29 +85,37 @@ def test_sheet_slug():
 
 
 def test_combine_with_one_engine_has_nothing_to_compare():
-    merged = combine([Reading("vision-accurate", 0, "280", 0.9, "elevation", 280.0)])
+    merged = combine([Reading("rapidocr", 0, "280", 0.9, "elevation", 280.0)])
     assert merged["agree"] is None
     assert merged["confidence"] == pytest.approx(0.9)
 
 
-def test_default_engines_drops_livetext_but_requires_accurate(monkeypatch):
+def test_default_engines_drops_tesseract_but_requires_rapidocr(monkeypatch):
     from dpw_digitize import read as read_mod
 
-    class Fake:
-        def __init__(self, mode):
-            if mode == "livetext":
-                raise RuntimeError("LiveText needs macOS 14")
-            self.name, self.version, self.mode = f"vision-{mode}", "test", mode
+    class Rapid:
+        name, version = "rapidocr", "test"
 
-    monkeypatch.setattr(read_mod, "VisionEngine", Fake)
+    class NoTesseract:
+        def __init__(self):
+            raise RuntimeError("tesseract is not installed or it's not in your PATH")
+
+    monkeypatch.setattr(read_mod, "RapidEngine", Rapid)
+    monkeypatch.setattr(read_mod, "TesseractEngine", NoTesseract)
     engines, problems = read_mod.default_engines()
-    assert [e.name for e in engines] == ["vision-accurate"]
-    assert problems["vision-livetext"].startswith("unavailable")
+    assert [e.name for e in engines] == ["rapidocr"]
+    assert problems["tesseract"].startswith("unavailable")
 
-    class NoVision:
-        def __init__(self, mode):
-            raise RuntimeError("the read step needs macOS")
+    class NoRapid:
+        def __init__(self):
+            raise RuntimeError("model missing")
 
-    monkeypatch.setattr(read_mod, "VisionEngine", NoVision)
+    monkeypatch.setattr(read_mod, "RapidEngine", NoRapid)
     with pytest.raises(RuntimeError):
         read_mod.default_engines()
+
+
+def test_unsigned_two_decimal_numbers_over_40_are_widths():
+    assert parse("31.52", "text") == ("grade", 31.52)
+    assert parse("69.17", "text") == ("feet", 69.17)
+    assert parse("68.75%", "text") == ("grade", 68.75)  # a % sign is taken at its word

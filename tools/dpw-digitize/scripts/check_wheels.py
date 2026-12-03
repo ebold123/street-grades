@@ -1,14 +1,14 @@
-"""Check that every locked dependency has a prebuilt macOS wheel for a Python version.
+"""Check that every locked dependency has a prebuilt Linux wheel for a Python version.
 
 The tool runs on the newest Python for which every dependency publishes prebuilt
-macOS wheels, so nothing compiles from source. Before raising the version:
+manylinux x86_64 wheels (what GitHub's ubuntu-24.04 runners need), so nothing
+compiles from source. Before raising the version:
 
     # in pyproject.toml, set requires-python = ">=3.NN" and .python-version to 3.NN
     uv lock
     python3 scripts/check_wheels.py uv.lock 3.NN
 
-It checks Apple silicon and Intel. Exit status 1 lists the packages that would have
-to build from source.
+Exit status 1 lists the packages that would have to build from source.
 """
 
 from __future__ import annotations
@@ -17,7 +17,7 @@ import re
 import sys
 import tomllib
 
-ARCHES = ("arm64", "x86_64")
+ARCHES = ("x86_64",)
 WHEEL = re.compile(r".+?-[^-]+-(?P<py>[^-]+)-(?P<abi>[^-]+)-(?P<plat>[^-]+)\.whl$")
 
 
@@ -26,7 +26,7 @@ def installs(filename: str, minor: int, arch: str) -> bool:
     if not m:
         return False
     pys, abis, plats = m["py"].split("."), m["abi"].split("."), m["plat"].split(".")
-    if not any(p == "any" or (p.startswith("macosx") and p.endswith((arch, "universal2"))) for p in plats):
+    if not any(p == "any" or (p.startswith(("manylinux", "linux")) and p.endswith(arch)) for p in plats):
         return False
     for tag in pys:
         if tag in ("py3", f"py3{minor}") and "none" in abis:
@@ -51,9 +51,9 @@ def main(lock_path: str, version: str) -> int:
         if lacking:
             missing.append(f"{pkg['name']} {pkg['version']} ({', '.join(lacking)})")
     if missing:
-        print(f"No macOS wheel for Python {version}:\n  " + "\n  ".join(missing))
+        print(f"No manylinux wheel for Python {version}:\n  " + "\n  ".join(missing))
         return 1
-    print(f"Every locked package has a macOS wheel for Python {version} (arm64 and x86_64).")
+    print(f"Every locked package has a manylinux x86_64 wheel for Python {version}.")
     return 0
 
 
