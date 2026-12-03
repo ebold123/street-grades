@@ -11,8 +11,15 @@ published: `data/sf-dpw/` is git-ignored and the map build only uses it when ask
 
 ## Setup
 
-Needs macOS (Vision; the LiveText mode needs macOS 13 or newer) and
-[uv](https://docs.astral.sh/uv/).
+Needs macOS 15 or newer (OpenCV's macOS wheels require it; Vision's LiveText mode
+needs 13) and a recent [uv](https://docs.astral.sh/uv/), which installs Python 3.15
+itself.
+
+The tool runs on the newest Python release for which every dependency publishes
+prebuilt macOS wheels, so nothing compiles from source: 3.15 as of December 2026.
+To check a newer release before switching, set `requires-python` in `pyproject.toml`
+and `.python-version` to it, run `uv lock`, then
+`python3 scripts/check_wheels.py uv.lock 3.NN`.
 
 ```sh
 cd tools/dpw-digitize
