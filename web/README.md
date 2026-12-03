@@ -1,8 +1,7 @@
 # street-grades (web)
 
-A JavaScript rewrite of street-grades: a Node pipeline that joins OpenStreetMap roads with
-elevation tiles and computes the grade of every block, plus a MapLibre viewer. It sits next
-to the original Python code and doesn't change it.
+A Node pipeline that joins OpenStreetMap roads with elevation tiles and computes the grade
+of every block, plus a MapLibre viewer.
 
 ## Status
 
@@ -46,8 +45,8 @@ meters, default 10), `--out`, `--cache`. Downloads are cached in `.cache/`, so r
 
 ## How grades are computed
 
-1. **Roads** come from the Overpass API (`out geom`), filtered like the Python version (no
-   footways, paths, steps or parking aisles; also no motorways).
+1. **Roads** come from the Overpass API (`out geom`), leaving out footways, paths,
+   steps, parking aisles and motorways.
 2. **Blocks, not edges.** OSM ways are split at real intersections only. Shape vertices don't
    split a block, and two ways with the same name that meet at a plain continuation node are
    joined. Dead ends, junctions, and changes of name, class, bridge or tunnel end a block.
@@ -66,7 +65,7 @@ Properties on each block (GeoJSON feature):
 | `grade`, `grade_abs` | Net grade in %, end to end. The sign follows the drawn direction. |
 | `max_grade`, `max_grade_abs` | Steepest grade over any 20 m stretch |
 | `uphill_dir` | Compass direction of travel that goes uphill (empty if flat) |
-| `grade_cat` | 0 to 7, in 5% steps (same buckets as the Python version) |
+| `grade_cat` | 0 to 7, in 5% steps |
 | `length_m`, `z_start`, `z_end`, `ascent_m`, `descent_m` | Length and elevation |
 | `flag` | `short` (under 20 m), `extreme` (over 35%) or `no_elevation`; absent when fine |
 | `struct` | `bridge` or `tunnel` when elevations were interpolated |

@@ -68,5 +68,4 @@ The grades are estimates, and they have not been checked against surveyed ground
 - [Hillmapper](http://hillmapper.com/): a map of street grades in San Francisco.
 
 # Credit
-- Thanks to the open-elevation project for the concise GDAL raster code in the original Python version of this project. https://github.com/Jorl17/open-elevation
 - Inspired by the SF grade map that I use for all my bike rides: http://hillmapper.com/
