@@ -7,6 +7,11 @@ counts if it matches the pattern for its kind (elevations are 2-3 digits; grades
 need a % sign or two decimals; dimensions need a foot mark or two decimals).
 When the two modes disagree, both are kept and the confidence drops.
 
+If LiveText can't start (it needs macOS 14) or fails partway through a sheet, the
+step carries on with the accurate mode alone and records why in read.json; those
+readings have nothing to be compared against, so their "agree" is null. If the
+accurate mode fails, the step stops.
+
 Results are cached in ~/dpw-work/ocr-cache/ by crop hash, rotation and engine
 version, so re-runs only read new crops.
 """
@@ -25,7 +30,7 @@ from typing import Protocol
 import cv2
 import numpy as np
 
-from .work import Work, read_json, write_json
+from .work import Work, log, read_json, write_json
 
 ROTATIONS = (0, 180, 90, 270)
 
@@ -199,8 +204,13 @@ def combine(readings: list[Reading]) -> dict:
         return {"label": "none", "value": None, "confidence": 0.0, "agree": None, "readings": []}
     values = {(r.label, r.value) for r in found}
     best = max(found, key=_rank)
-    agree = len(values) == 1 and len(found) == len(readings)
-    confidence = min(r.conf for r in found) if agree else best.conf * 0.5
+    if len(readings) == 1:
+        # Only one engine ran (LiveText unavailable): nothing to compare against.
+        agree = None
+        confidence = best.conf
+    else:
+        agree = len(values) == 1 and len(found) == len(readings)
+        confidence = min(r.conf for r in found) if agree else best.conf * 0.5
     return {
         "label": best.label,
         "value": best.value,
@@ -211,33 +221,60 @@ def combine(readings: list[Reading]) -> dict:
     }
 
 
-def default_engines() -> list:
-    return [VisionEngine("accurate"), VisionEngine("livetext")]
+def default_engines() -> tuple[list, dict[str, str]]:
+    """Vision's accurate mode, plus LiveText when it can start.
+
+    Returns (engines, problems): problems maps an engine name to why it was left out.
+    The accurate mode is required; without it the step cannot read anything.
+    """
+    engines = [VisionEngine("accurate")]
+    problems: dict[str, str] = {}
+    try:
+        engines.append(VisionEngine("livetext"))
+    except Exception as err:  # e.g. macOS older than 14, or an ocrmac without LiveText
+        problems["vision-livetext"] = f"unavailable: {type(err).__name__}: {err}"
+        log(f"read: LiveText unavailable ({err}); reading with Vision's accurate mode only")
+    return engines, problems
 
 
 def run(work: Work, sheet: str, engines: list | None = None) -> str:
     detect = work.read_step(sheet, "detect")
-    engines = engines if engines is not None else default_engines()
+    problems: dict[str, str] = {}
+    if engines is None:
+        engines, problems = default_engines()
+    primary = engines[0]
+    active = list(engines)
     out = []
     for cand in detect["candidates"]:
         image = cv2.imread(str(work.sheet_dir(sheet) / cand["crop"]), cv2.IMREAD_GRAYSCALE)
         if image is None:
             out.append({"id": cand["id"], "label": "none", "value": None, "confidence": 0.0, "readings": []})
             continue
-        readings = [read_crop(image, cand["kind"], e, work.ocr_cache, cand["id"]) for e in engines]
+        readings = []
+        for engine in list(active):
+            try:
+                readings.append(read_crop(image, cand["kind"], engine, work.ocr_cache, cand["id"]))
+            except Exception as err:
+                if engine is primary:
+                    raise  # nothing left to read with
+                # A secondary engine failing mid-sheet: drop it and carry on with the rest.
+                active.remove(engine)
+                problems[engine.name] = f"failed at crop {cand['id']}: {type(err).__name__}: {err}"
+                log(f"read {sheet}: {engine.name} failed ({err}); continuing without it")
         out.append({"id": cand["id"], **combine(readings)})
-    work.write_step(
-        sheet,
-        "read",
-        {
-            "engines": [{"name": e.name, "version": e.version,
-                         "language_correction": getattr(e, "language_correction", "unknown")} for e in engines],
-            "results": out,
-        },
-    )
+    engine_info = [
+        {"name": e.name, "version": e.version,
+         "language_correction": getattr(e, "language_correction", "unknown"),
+         "status": problems.get(e.name, "ok")}
+        for e in engines
+    ]
+    engine_info += [{"name": name, "status": why} for name, why in problems.items()
+                    if name not in {e.name for e in engines}]
+    work.write_step(sheet, "read", {"engines": engine_info, "results": out})
     n_read = sum(1 for r in out if r["label"] != "none")
     n_dis = sum(1 for r in out if r.get("agree") is False)
-    return f"{n_read}/{len(out)} crops read, {n_dis} with disagreeing engines"
+    note = f"; {', '.join(f'{k} {v}' for k, v in problems.items())}" if problems else ""
+    return f"{n_read}/{len(out)} crops read, {n_dis} with disagreeing engines{note}"
 
 
 def results_by_id(work: Work, sheet: str) -> dict[str, dict]:

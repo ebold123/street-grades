@@ -81,3 +81,32 @@ def test_sheet_slug():
     assert sheet_slug("11") == "011"
     assert sheet_slug("090") == "090"
     assert sheet_slug("Golden Gate Park") == "Golden_Gate_Park"
+
+
+def test_combine_with_one_engine_has_nothing_to_compare():
+    merged = combine([Reading("vision-accurate", 0, "280", 0.9, "elevation", 280.0)])
+    assert merged["agree"] is None
+    assert merged["confidence"] == pytest.approx(0.9)
+
+
+def test_default_engines_drops_livetext_but_requires_accurate(monkeypatch):
+    from dpw_digitize import read as read_mod
+
+    class Fake:
+        def __init__(self, mode):
+            if mode == "livetext":
+                raise RuntimeError("LiveText needs macOS 14")
+            self.name, self.version, self.mode = f"vision-{mode}", "test", mode
+
+    monkeypatch.setattr(read_mod, "VisionEngine", Fake)
+    engines, problems = read_mod.default_engines()
+    assert [e.name for e in engines] == ["vision-accurate"]
+    assert problems["vision-livetext"].startswith("unavailable")
+
+    class NoVision:
+        def __init__(self, mode):
+            raise RuntimeError("the read step needs macOS")
+
+    monkeypatch.setattr(read_mod, "VisionEngine", NoVision)
+    with pytest.raises(RuntimeError):
+        read_mod.default_engines()

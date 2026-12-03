@@ -157,3 +157,50 @@ def test_reversed_cnn_line_is_reoriented(tmp_path):
         a, b = net.nodes[seg.from_node], net.nodes[seg.to_node]
         assert np.hypot(seg.coords[0][0] - a.x, seg.coords[0][1] - a.y) < 0.5
         assert np.hypot(seg.coords[-1][0] - b.x, seg.coords[-1][1] - b.y) < 0.5
+
+
+class FailingEngine(FakeEngine):
+    """Stands in for LiveText breaking: reads correctly for a while, then raises."""
+
+    def __init__(self, table=None, good_calls: int = 0):
+        super().__init__(table or {}, name="fake-livetext")
+        self.calls = 0
+        self.good_calls = good_calls
+
+    def read(self, image):
+        self.calls += 1
+        if self.calls > self.good_calls:
+            raise RuntimeError("VKCImageAnalyzer unavailable")
+        return super().read(image)
+
+
+def test_read_carries_on_when_livetext_fails(tmp_path):
+    s = synth.build(tmp_path, sheet=SHEET)
+    w = s.work
+    prep.run(w, SHEET)
+    georef.run(w, SHEET)
+    detect.run(w, SHEET)
+    table = synth.fake_table(w, SHEET, s.truth)
+    msg = read.run(w, SHEET, engines=[FakeEngine(table, "fake-accurate"), FailingEngine(table, good_calls=24)])
+    assert "fake-livetext failed" in msg
+    data = w.read_step(SHEET, "read")
+    status = {e["name"]: e["status"] for e in data["engines"]}
+    assert status["fake-accurate"] == "ok"
+    assert status["fake-livetext"].startswith("failed at crop")
+    assert all(r["agree"] is not False for r in data["results"])
+    assert data["results"][0]["agree"] is True  # both engines read it
+    assert data["results"][-1]["agree"] is None  # read after LiveText dropped out
+    attach.run(w, SHEET)
+    check.run(w, SHEET, dem=False)
+    items = w.read_step(SHEET, "check")["items"]
+    assert {i["status"] for i in items if i["id"] != "title"} == {"pass"}
+
+
+def test_read_stops_when_the_accurate_mode_fails(tmp_path):
+    s = synth.build(tmp_path, sheet=SHEET)
+    w = s.work
+    prep.run(w, SHEET)
+    georef.run(w, SHEET)
+    detect.run(w, SHEET)
+    with pytest.raises(RuntimeError):
+        read.run(w, SHEET, engines=[FailingEngine(), FakeEngine({}, "fake-livetext")])
