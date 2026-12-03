@@ -1,7 +1,0 @@
-# GDAL is installed separately (see README) so its version matches Homebrew's libgdal.
-lazy
-bottle
-rtree
-geopy
-pre-commit
-osmnet
