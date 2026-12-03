@@ -31,7 +31,7 @@ from .work import Work, read_json
 
 NOMINAL_FT_PER_PX = 0.25
 SCALES = (0.25, 0.125, 0.5, 0.2, 1 / 3)
-MAX_RMS_FT = 3.0
+MAX_RMS_FT = 6.0  # real sheets fit CNN to about 3.7 ft rms (011, 090); a wrong fit is tens of feet off
 MIN_MATCHES = 15
 SEARCH_FT = 450.0  # how far a seeded circle may be from its node
 VOTE_TOL_FT = 12.0

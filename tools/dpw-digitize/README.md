@@ -81,7 +81,7 @@ given `--force`. Sheets run in parallel, one process per core (`--jobs` to chang
 | --- | --- |
 | `mirror` | Downloads the keymap index (GeoJSON, EPSG:2227 and 4326), the `_gm.tif` sheets and a DataSF CNN snapshot, recording `Last-Modified` |
 | `prep` | Decodes the TIFF, removes specks, finds the drawing frame and title block, saves a 1:8 preview |
-| `georef` | Detects intersection circles (Hough plus a closed-ring test), seeds a transform from the index polygon at the nominal scale for each 90° rotation, votes for the offset to CNN nodes, refines with a RANSAC affine fit. Over 3 ft residual or under 15 matches: `georef_failed` |
+| `georef` | Detects intersection circles (Hough plus a closed-ring test), seeds a transform from the index polygon at the nominal scale for each 90° rotation, votes for the offset to CNN nodes, refines with a RANSAC affine fit. Over 6 ft rms residual or under 15 matches: `georef_failed` (sheets 011 and 090 fit the CNN network to about 3.7 ft) |
 | `detect` | Finds circles, boxed and oval elevations, word blobs and break ticks; assigns each to a CNN segment with a station and offset; saves crops rotated along the street |
 | `read` | RapidOCR (recognition only, PaddleOCR's model on ONNX Runtime) and Tesseract (single line, digits whitelist), four orientations each; keeps readings that match a digits pattern; records every engine's reading and whether they agree; caches by crop hash and engine version. If Tesseract is missing or fails mid-sheet, carries on with RapidOCR alone and notes it in `read.json` |
 | `attach` | Circles to nodes, unmatched circles and ovals to grade breaks, grades and widths to segments, printed stations to breaks |
