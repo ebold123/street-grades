@@ -20,9 +20,10 @@ Details, the output format and all options are in [`web/README.md`](web/README.m
 
 | Path | What it is |
 |---|---|
-| `web/pipeline/` | The data pipeline: Overpass fetch (`overpass.js`), elevation tiles (`dem.js`), block building (`blocks.js`), grade math (`grades.js`), regions (`regions.js`), and a synthetic test city (`fixture.js`) |
+| `web/pipeline/` | The data pipeline: Overpass fetch (`overpass.js`), elevation tiles (`dem.js`), block building (`blocks.js`), grade math (`grades.js`), regions (`regions.js`), a synthetic test city (`fixture.js`), and official SF grades (`sources/cnn.js`, `sources/dpw.js`, `merge.js`) |
 | `web/src/` | The MapLibre viewer: map setup (`main.js`), layers and color scale (`layers.js`), click popups (`popup.js`) |
 | `web/test/` | Tests, run with `npm test` |
+| `tools/dpw-digitize/` | Digitizes SF Public Works' official grade sheets into a reviewed local dataset (Python, macOS); see its [README](tools/dpw-digitize/README.md) |
 | `.github/workflows/deploy-web.yml` | Builds the data and site, and deploys to GitHub Pages |
 
 # Run it locally

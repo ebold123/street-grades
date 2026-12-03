@@ -46,14 +46,19 @@ export function summarize(features) {
   const flags = { short: 0, extreme: 0, no_elevation: 0 };
   const usable = [];
   for (const { properties: p } of features) {
-    if (p.flag) flags[p.flag]++;
+    if (p.flag) flags[p.flag] = (flags[p.flag] || 0) + 1;
     else usable.push(p);
   }
   const sorted = usable.map((p) => p.grade_abs).sort((a, b) => a - b);
   const steepest = [...usable]
     .sort((a, b) => b.grade_abs - a.grade_abs)
     .slice(0, 10)
-    .map((p) => ({ name: p.name || "(unnamed)", osm: p.osm, grade: p.grade, length_m: p.length_m }));
+    .map((p) => ({
+      name: p.name || "(unnamed)",
+      ...(p.source === "dpw" ? { cnn: p.cnn, source: "dpw" } : { osm: p.osm }),
+      grade: p.grade,
+      length_m: p.length_m,
+    }));
   return {
     blocks: features.length,
     flagged: flags,

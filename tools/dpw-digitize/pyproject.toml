@@ -1,0 +1,33 @@
+[project]
+name = "dpw-digitize"
+version = "0.1.0"
+description = "Digitize SF Public Works grade-map sheets into a reviewed dataset for street-grades"
+requires-python = ">=3.12,<3.13"
+dependencies = [
+    "opencv-python>=4.10",
+    "numpy>=2.0",
+    "pillow>=10.4",
+    "shapely>=2.0",
+    "pyproj>=3.6",
+    "scipy>=1.13",
+    "httpx>=0.27",
+    "typer>=0.12",
+    # Apple's Vision framework. Only installs on macOS; the read step needs it.
+    "ocrmac>=1.0; sys_platform == 'darwin'",
+]
+
+[project.scripts]
+dpw-digitize = "dpw_digitize.cli:app"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dpw_digitize"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -183,6 +183,17 @@ input[type="range"] {
   font-weight: 700;
 }
 
+.popup .official {
+  font-size: 15px;
+  font-weight: 700;
+  margin-bottom: 4px;
+}
+
+.popup .muted {
+  color: #59636e;
+  font-size: 12px;
+}
+
 .popup .note {
   margin-top: 6px;
   padding: 4px 6px;

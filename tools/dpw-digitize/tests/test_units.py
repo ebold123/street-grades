@@ -1,0 +1,83 @@
+import math
+
+import pytest
+
+from dpw_digitize.blocks import make_profile, setback
+from dpw_digitize.read import combine, normalize, parse, Reading
+from dpw_digitize.attach import classify_feet
+from dpw_digitize.work import sheet_slug
+
+
+@pytest.mark.parametrize(
+    "text, kind, expected",
+    [
+        ("4.85%", "text", ("grade", 4.85)),
+        ("31.52 %", "text", ("grade", 31.52)),
+        ("4.85°/o", "text", ("grade", 4.85)),
+        ("8%", "text", ("grade", 8.0)),
+        ("12.61", "text", ("grade", 12.61)),
+        ("68.75'", "text", ("feet", 68.75)),
+        ("70’", "text", ("feet", 70.0)),
+        ("300'", "text", ("feet", 300.0)),
+        ("See Q-16-60", "text", ("see", "SEE Q-16-60")),
+        ("CENTER", "text", ("center", None)),
+        ("LOMBARD", "text", ("none", None)),
+        ("280", "circle", ("elevation", 280.0)),
+        ("2O5", "circle", ("elevation", 205.0)),
+        ("(217.5)", "box", ("elevation", 217.5)),
+        ("2175.5", "box", ("none", None)),
+        ("4.85%", "circle", ("none", None)),
+    ],
+)
+def test_parse(text, kind, expected):
+    assert parse(text, kind) == expected
+
+
+def test_normalize_fixes_confusions_only_in_numbers():
+    assert normalize("l2.6l%") == "12.61%"
+    assert normalize("SEE Q-9-1") == "SEE Q-9-1"
+
+
+def test_filbert_profile_matches_sheet_011():
+    """Filbert St, Hyde (280) to Leavenworth (205) with a centre-block crest at 270.
+
+    Centreline 481.25 ft, both cross streets 68.75 ft wide: 412.5 ft between property
+    lines, so each half is 206.25 ft and the printed grades are 4.85% and 31.52%.
+    """
+    sb = setback(68.75, 90)
+    assert sb == pytest.approx(34.375)
+    graded = 481.25 - 2 * sb
+    profile = make_profile(280, 205, [(sb + graded / 2, 270)], sb, sb, 481.25)
+    assert profile.graded_length == pytest.approx(412.5)
+    grades = [100 * abs(z1 - z0) / (s1 - s0) for s0, s1, z0, z1 in profile.spans()]
+    assert [round(g, 2) for g in grades] == [4.85, 31.52]
+
+
+def test_setback_corrects_for_skew():
+    assert setback(60, 90) == pytest.approx(30)
+    assert setback(60, 60) == pytest.approx(30 / math.sin(math.radians(60)))
+
+
+def test_classify_feet():
+    assert classify_feet(68.75, 90, 3.0) == "width"
+    assert classify_feet(15.0, 270, 30.0) == "sidewalk"
+    assert classify_feet(300.0, 0, 0.0) == "station"
+    assert classify_feet(20.0, 90, 2.0) == "width"  # a narrow alley, centred
+
+
+def test_combine_lowers_confidence_on_disagreement():
+    a = Reading("a", 0, "280", 0.9, "elevation", 280.0)
+    b = Reading("b", 0, "230", 0.95, "elevation", 230.0)
+    merged = combine([a, b])
+    assert merged["agree"] is False
+    assert merged["value"] == 230.0
+    assert merged["confidence"] == pytest.approx(0.475)
+    same = combine([a, Reading("b", 0, "280", 0.8, "elevation", 280.0)])
+    assert same["agree"] is True and same["confidence"] == pytest.approx(0.8)
+    assert combine([a, None])["agree"] is False
+
+
+def test_sheet_slug():
+    assert sheet_slug("11") == "011"
+    assert sheet_slug("090") == "090"
+    assert sheet_slug("Golden Gate Park") == "Golden_Gate_Park"
