@@ -11,9 +11,9 @@ published: `data/sf-dpw/` is git-ignored and the map build only uses it when ask
 
 ## Setup
 
-Needs macOS 15 or newer (OpenCV's macOS wheels require it; Vision's LiveText mode
-needs 13) and a recent [uv](https://docs.astral.sh/uv/), which installs Python 3.15
-itself.
+Needs macOS 15 or newer (OpenCV's macOS wheels require it; the LiveText mode needs
+macOS 14 Sonoma or newer) and a recent [uv](https://docs.astral.sh/uv/), which
+installs Python 3.15 itself.
 
 The tool runs on the newest Python release for which every dependency publishes
 prebuilt macOS wheels, so nothing compiles from source: 3.15 as of December 2026.
