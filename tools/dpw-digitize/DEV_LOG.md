@@ -39,6 +39,13 @@ nodes (17) and printed grades (18), OCR engines disagree (21).
 
 ## Ideas (take the first not yet tried; add new ones)
 
+0. Speed. The owner's 7-sheet run on main (started 2026-12-04 20:20Z, sha 35cc349) was
+   still in the digitize job after 2 hours; two sheets took 15-40 minutes. Suspect the
+   solver: each trial calls check.compute in full (all items, blocks, neighbours, DEM
+   lookups). Time it per sheet (log solver trials and seconds in check.json and the
+   report), then make trials cheap: recompute only the blocks that touch the changed
+   item, cache DEM elevations per node, cap trials per sheet. Do this before idea 2 if
+   the timing confirms it; keep results identical on 011/090.
 1. Make the workflow show what a pass needs to debug: append to the PR comment (or
    the job summary) a collapsible list of every unresolved value on 011 and 090 with
    kind, node/segment, station, value read, all engine readings, evidence and reasons.
