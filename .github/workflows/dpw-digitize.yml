@@ -55,10 +55,10 @@ jobs:
     runs-on: ubuntu-24.04
     timeout-minutes: 20
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Install Tesseract
         run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: tools/dpw-digitize/uv.lock
@@ -71,8 +71,8 @@ jobs:
     outputs:
       shards: ${{ steps.plan.outputs.shards }}
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: tools/dpw-digitize/uv.lock
@@ -85,7 +85,7 @@ jobs:
           shards=$(uv run dpw-digitize plan "$SHEETS" --shard-size "$SHARD_SIZE")
           echo "$shards"
           echo "shards=$shards" >> "$GITHUB_OUTPUT"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: shared
           path: |
@@ -103,20 +103,20 @@ jobs:
       matrix:
         shard: ${{ fromJSON(needs.plan.outputs.shards) }}
     steps:
-      - uses: actions/checkout@v4
+      - uses: actions/checkout@v6
       - name: Install Tesseract
         run: sudo apt-get update -qq && sudo apt-get install -y -qq tesseract-ocr
-      - uses: astral-sh/setup-uv@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: tools/dpw-digitize/uv.lock
       - run: uv sync --locked
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: shared
           path: ${{ env.DPW_WORK }}
       # A convenience, not a store of record: anything evicted is downloaded or read again.
-      - uses: actions/cache@v4
+      - uses: actions/cache@v5
         with:
           path: |
             ${{ env.DPW_WORK }}/tif
@@ -132,7 +132,7 @@ jobs:
           uv run dpw-digitize report ${{ matrix.shard.sheets }} --title "${{ matrix.shard.id }}"
           uv run dpw-digitize answer-key ${{ matrix.shard.sheets }}
           cat "$DPW_WORK/summary.md" >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         if: always()
         with:
           name: sheets-${{ matrix.shard.id }}
@@ -150,17 +150,17 @@ jobs:
       contents: write
       pull-requests: write
     steps:
-      - uses: actions/checkout@v4
-      - uses: astral-sh/setup-uv@v6
+      - uses: actions/checkout@v6
+      - uses: astral-sh/setup-uv@v7
         with:
           enable-cache: true
           cache-dependency-glob: tools/dpw-digitize/uv.lock
       - run: uv sync --locked
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           name: shared
           path: ${{ env.DPW_WORK }}
-      - uses: actions/download-artifact@v4
+      - uses: actions/download-artifact@v8
         with:
           pattern: sheets-*
           merge-multiple: true
@@ -175,7 +175,7 @@ jobs:
           cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
       - name: Export (values that passed the check)
         run: uv run dpw-digitize export --auto --out "$RUNNER_TEMP/release"
-      - uses: actions/upload-artifact@v4
+      - uses: actions/upload-artifact@v7
         with:
           name: dpw-run
           path: |
