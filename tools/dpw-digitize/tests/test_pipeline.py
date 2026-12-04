@@ -260,6 +260,11 @@ def test_report_answer_key_and_score(tmp_path, monkeypatch):
     md = report.summary_markdown([data])
     assert f"| {SHEET} | ok" in md
     assert "Most common flag reasons" in md and "Evidence behind accepted values" in md
+    u = next(u for u in data["unresolved"] if u["value_read"] == 185.0)
+    assert u["readings"] and u["where"]
+    um = report.unresolved_markdown([data])
+    assert "<details>" in um and "185" in um and u["id"] in um
+    assert len(report.unresolved_markdown([data], max_chars=600)) < 1000
 
     key = report.answer_key(w, SHEET)
     rows = list(csv.DictReader(key.open()))

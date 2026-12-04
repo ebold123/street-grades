@@ -176,11 +176,18 @@ jobs:
       - name: Report and score against the answer keys
         if: always()
         run: |
-          uv run dpw-digitize report --title "DPW digitize: $SHEETS" --summary "$RUNNER_TEMP/summary.md"
+          uv run dpw-digitize report --title "DPW digitize: $SHEETS" --summary "$RUNNER_TEMP/summary.md" --unresolved "$RUNNER_TEMP/unresolved.md"
           uv run dpw-digitize score --strict --markdown "$RUNNER_TEMP/summary.md"
           echo "" >> "$RUNNER_TEMP/summary.md"
           echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} (reports, crops and answer keys are in its artifacts)" >> "$RUNNER_TEMP/summary.md"
           cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Append every unresolved value to the summary (collapsible)
+        if: always()
+        run: |
+          if [ -s "$RUNNER_TEMP/unresolved.md" ]; then
+            cat "$RUNNER_TEMP/unresolved.md" >> "$RUNNER_TEMP/summary.md"
+            cat "$RUNNER_TEMP/unresolved.md" >> "$GITHUB_STEP_SUMMARY"
+          fi
       - name: Export the accepted values
         run: uv run dpw-digitize export --out "$RUNNER_TEMP/release"
       - uses: actions/upload-artifact@v7
