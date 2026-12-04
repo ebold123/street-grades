@@ -1,0 +1,260 @@
+sheet,item_id,kind,node,segment,station_ft,value_read,value_used,confidence,engines_agree,status,evidence,reasons,crop,correct_value
+011,b0039,node,50198000,,,194.2,194.2,0.799,,pass,dem,,crops/b0039.png,ok
+011,b0043,node,25541000,,,209.0,209.0,0.796,,pass,dem,,crops/b0043.png,ok
+011,b0046,node,25547000,,,215.3,215.3,0.799,,pass,dem,,crops/b0046.png,ok
+011,b0049,node,50200000,,,254.5,254.5,0.799,,pass,dem,,crops/b0049.png,ok
+011,b0050,node,52400000,,,272.5,272.5,0.994,True,pass,dem;ocr2,,crops/b0050.png,ok
+011,b0051,node,25513000,,,271.63,271.67,0.496,False,flag,dem;grade,UNION ST block 4.0% vs computed 4.07%; UNION ST block 11.88% vs computed 22.29%; the two OCR engines disagree,crops/b0051.png,271.63
+011,b0056,node,25545000,,,231.09,231.09,0.8,,pass,dem,UNION ST block 7.27% vs computed 7.24%,crops/b0056.png,ok
+011,b0059,node,30028000,,,258.55,258.55,1.0,True,pass,dem;ocr2,,crops/b0059.png,ok
+011,b0060,node,50108000,,,214.5,214.5,0.797,,flag,,+14 ft from the terrain model (after a -12 ft datum offset),crops/b0060.png,ok
+011,b0062,node,25550000,,,225.64,225.64,0.478,False,pass,dem,the two OCR engines disagree,crops/b0062.png,225.64
+011,b0066,node,25543000,,,258.46,258.46,0.494,False,flag,dem,HYDE ST block 10.91% vs computed 11.41%; HYDE ST block 10.91% vs computed 11.41%; the two OCR engines disagree,crops/b0066.png,258.46
+011,b0068,node,25548000,,,231.5,231.5,0.796,,pass,dem,,crops/b0068.png,ok
+011,b0071,node,50105000,,,233.0,233.0,1.0,True,pass,dem;ocr2,,crops/b0071.png,ok
+011,b0078,node,25555000,,,268.9,268.9,1.0,True,pass,dem;ocr2,,crops/b0078.png,ok
+011,b0086,node,50111000,,,251.0,251.0,0.474,False,pass,dem,the two OCR engines disagree,crops/b0086.png,251
+011,b0094,node,25567000,,,218.0,218.0,0.796,,flag,dem,CHESTNUT ST block 20.36% vs computed 20.12%; CHESTNUT ST block 0.87% vs computed 60.78%; CHESTNUT ST block 0.48% vs computed 60.78%; CHESTNUT ST block 1.45% vs computed 44.22%; CHESTNUT ST block 4.51% vs computed 44.22%; LARKIN ST block 6.55% vs computed 5.43%; LARKIN ST block 5.45% vs computed 5.43%,crops/b0094.png,ok
+011,b0095,node,50362000,,,215.0,215.0,0.49,False,pass,dem,the two OCR engines disagree,crops/b0095.png,215
+011,c0000,node,25558000,,,286.0,286.0,1.0,True,flag,dem;ocr2,HYDE ST block 10.18% vs computed 10.72%; HYDE ST block 5.82% vs computed 5.58%; GREENWICH ST block 14.51% vs computed 12.15%; HYDE ST block 5.82% vs computed 5.87%,crops/c0000.png,ok
+011,c0001,node,25314000,,,190.0,190.0,1.0,True,pass,dem;grade;ocr2,LARKIN ST block 10.91% vs computed 10.87%,crops/c0001.png,ok
+011,c0002,node,25287000,,,244.0,244.0,0.5,False,flag,dem;grade,VALLEJO ST block 11.64% vs computed 7.05%; VALLEJO ST block 2.42% vs computed 7.05%; the two OCR engines disagree,crops/c0002.png,244
+011,c0003,node,25549000,,,220.0,220.0,1.0,True,pass,dem;grade;ocr2,LARKIN ST block 10.91% vs computed 10.87%,crops/c0003.png,ok
+011,c0004,node,25527000,,,73.0,73.0,1.0,True,flag,dem;grade;ocr2,JONES ST block 14.51% vs computed 0.72%; CHESTNUT ST block 15.27% vs computed 15.31%,crops/c0004.png,ok
+011,c0006,node,25494000,,,95.0,95.0,0.5,False,pass,dem;grade,TAYLOR ST block 21.45% vs computed 21.42%; TAYLOR ST block 14.55% vs computed 14.58%; the two OCR engines disagree,crops/c0006.png,95
+011,c0007,node,25432000,,,280.0,280.0,1.0,True,pass,dem;grade;ocr2,,crops/c0007.png,ok
+011,c0008,node,25520000,,,22.0,22.0,1.0,True,pass,dem;grade;ocr2,TAYLOR ST block 1.58% vs computed 1.61%; TAYLOR ST block 12.0% vs computed 11.89%,crops/c0008.png,ok
+011,c0009,node,25433000,,,218.0,218.0,0.5,False,pass,dem;grade,TAYLOR ST block 23.27% vs computed 23.12%; the two OCR engines disagree,crops/c0009.png,218
+011,c0010,node,25566000,,,233.0,233.0,0.985,True,flag,dem;grade;ocr2,LARKIN ST block 6.55% vs computed 5.43%; LARKIN ST block 5.45% vs computed 5.43%,crops/c0010.png,ok
+011,c0011,node,25518000,,,182.0,182.0,0.5,False,flag,dem;grade,GREENWICH ST block 21.09% vs computed 20.76%; LEAVENWORTH ST block 8.36% vs computed 8.39%; the two OCR engines disagree,crops/c0011.png,182
+011,c0012,node,25286000,,,215.0,215.0,0.8,,flag,dem;grade,VALLEJO ST block 11.64% vs computed 7.05%; VALLEJO ST block 2.42% vs computed 7.05%; VALLEJO ST block 11.15% vs computed 2.71%,crops/c0012.png,ok
+011,c0013,node,25490000,,,210.0,210.0,0.999,True,flag,dem;grade;ocr2,JONES ST block 26.18% vs computed 26.00%; UNION ST block 13.58% vs computed 13.80%; JONES ST block 29.09% vs computed 29.14%,crops/c0013.png,ok
+011,c0014,node,25561000,,,228.0,228.0,0.5,False,pass,dem;grade,FILBERT ST block 12.61% vs computed 12.53%; the two OCR engines disagree,crops/c0014.png,228
+011,c0015,node,25565000,,,270.0,270.0,0.5,False,pass,dem,HYDE ST block 5.82% vs computed 5.87%; the two OCR engines disagree,crops/c0015.png,270
+011,c0016,node,25521000,,,75.0,75.0,1.0,True,flag,dem;grade;ocr2,JONES ST block 7.27% vs computed 7.29%; LOMBARD ST block 21.09% vs computed 21.12%; JONES ST block 14.51% vs computed 0.72%,crops/c0016.png,ok
+011,c0017,node,25437000,,,154.0,154.0,0.5,False,pass,dem;grade,TAYLOR ST block 23.27% vs computed 23.12%; TAYLOR ST block 21.45% vs computed 21.42%; the two OCR engines disagree,crops/c0017.png,154
+011,c0018,node,25271000,,,282.0,282.0,1.0,True,pass,dem;grade;ocr2,JONES ST block 5.09% vs computed 4.92%; JONES ST block 26.18% vs computed 26.00%,crops/c0018.png,ok
+011,c0019,node,25268000,,,296.0,296.0,1.0,True,pass,dem;grade;ocr2,JONES ST block 5.09% vs computed 4.92%,crops/c0019.png,ok
+011,c0020,node,25512000,,,250.0,250.0,1.0,True,flag,dem;ocr2,HYDE ST block 8.73% vs computed 6.89%; UNION ST block 11.88% vs computed 22.29%; UNION ST block 7.27% vs computed 7.24%,crops/c0020.png,ok
+011,c0021,node,25517000,,,205.0,205.0,0.5,False,pass,dem;grade,LEAVENWORTH ST block 22.18% vs computed 22.27%; LEAVENWORTH ST block 8.36% vs computed 8.39%; FILBERT ST block 31.52% vs computed 31.48%; the two OCR engines disagree,crops/c0021.png,205
+011,c0022,node,25531000,,,136.0,136.0,1.0,True,flag,dem;ocr2,CHESTNUT ST block 15.27% vs computed 15.31%; LEAVENWORTH ST block 15.27% vs computed 15.23%; CHESTNUT ST block 20.36% vs computed 20.12%; CHESTNUT ST block 0.87% vs computed 60.78%; CHESTNUT ST block 0.48% vs computed 60.78%; CHESTNUT ST block 1.45% vs computed 44.22%; CHESTNUT ST block 4.51% vs computed 44.22%,crops/c0022.png,ok
+011,c0023,node,25312000,,,169.0,169.0,0.999,True,flag,dem;ocr2,VALLEJO ST block 11.15% vs computed 2.71%,crops/c0023.png,ok
+011,c0024,node,25468000,,,18.0,18.0,0.5,False,pass,dem,TAYLOR ST block 1.58% vs computed 1.61%; the two OCR engines disagree,crops/c0024.png,18
+011,c0025,node,25493000,,,130.0,130.0,1.0,True,pass,dem;grade;ocr2,JONES ST block 29.09% vs computed 29.14%; JONES ST block 12.73% vs computed 12.70%,crops/c0025.png,ok
+011,c0027,node,25557000,,,236.0,236.0,1.0,True,flag,dem;grade;ocr2,GREENWICH ST block 14.51% vs computed 12.15%,crops/c0027.png,ok
+011,c0028,node,25311000,,,226.0,226.0,1.0,True,flag,dem;grade;ocr2,GREEN ST block 16.73% vs computed 16.77%; HYDE ST block 8.73% vs computed 6.89%,crops/c0028.png,ok
+011,c0029,node,25553000,,,280.0,280.0,1.0,True,flag,dem;grade;ocr2,FILBERT ST block 31.52% vs computed 31.48%; HYDE ST block 10.91% vs computed 11.41%; HYDE ST block 10.91% vs computed 11.41%; HYDE ST block 10.18% vs computed 10.72%; HYDE ST block 5.82% vs computed 5.58%; FILBERT ST block 12.61% vs computed 12.53%,crops/c0029.png,ok
+011,c0030,node,25288000,,,295.0,295.0,0.8,,pass,dem;grade,LEAVENWORTH ST block 10.55% vs computed 10.45%; GREEN ST block 16.73% vs computed 16.77%,crops/c0030.png,ok
+011,c0031,node,25530000,,,162.0,162.0,0.5,False,pass,dem;grade,LOMBARD ST block 21.09% vs computed 21.12%; LEAVENWORTH ST block 15.27% vs computed 15.23%; the two OCR engines disagree,crops/c0031.png,162
+011,c0032,node,25504000,,,95.0,95.0,0.5,False,flag,dem;grade,JONES ST block 12.73% vs computed 12.70%; GREENWICH ST block 1.91% vs computed 9.71%; JONES ST block 7.27% vs computed 7.29%; GREENWICH ST block 21.09% vs computed 20.76%; the two OCR engines disagree,crops/c0032.png,95
+011,c0033,node,25498000,,,55.0,55.0,0.5,False,flag,dem;grade,TAYLOR ST block 14.55% vs computed 14.58%; TAYLOR ST block 12.0% vs computed 11.89%; GREENWICH ST block 1.91% vs computed 9.71%; the two OCR engines disagree,crops/c0033.png,55
+011,c0035,node,25509000,,,266.0,266.0,0.5,False,flag,dem,LEAVENWORTH ST block 10.55% vs computed 10.45%; UNION ST block 13.58% vs computed 13.80%; UNION ST block 4.0% vs computed 4.07%; LEAVENWORTH ST block 22.18% vs computed 22.27%; the two OCR engines disagree,crops/c0035.png,266
+011,b0036,break,,13105000,193.57,193.42,193.42,1.0,True,flag,ocr2,no independent check confirmed it,crops/b0036.png,ok
+011,b0037,break,,13106000,57.0,190.58,190.58,0.8,,flag,,no independent check confirmed it,crops/b0037.png,ok
+011,b0038,break,,13605000,137.5,192.9,192.9,1.0,True,flag,ocr2,no independent check confirmed it,crops/b0038.png,ok
+011,b0040,break,,6461000,343.0,283.5,283.5,0.5,False,pass,grade,the two OCR engines disagree,crops/b0040.png,283.5
+011,b0041,break,,7137000,2.64,236.47,236.47,0.789,,flag,,no independent check confirmed it,crops/b0041.png,ok
+011,b0042,break,,11187000,97.0,227.5,227.5,0.498,False,flag,,the two OCR engines disagree; no independent check confirmed it,crops/b0042.png,227.5
+011,b0044,break,,11109000,99.0,215.0,215.0,0.786,,flag,,no independent check confirmed it,crops/b0044.png,ok
+011,b0045,break,,11187000,97.0,239.09,239.09,0.8,,flag,,no independent check confirmed it,crops/b0045.png,ok
+011,b0047,break,,4688000,91.0,0.0,0.0,0.483,False,flag,,the two OCR engines disagree; no independent check confirmed it,crops/b0047.png,239.73
+011,b0048,break,,4688000,56.5,244.0,244.0,0.789,,flag,,no independent check confirmed it,crops/b0048.png,ok
+011,b0052,break,,12857000,179.0,271.61,271.61,0.498,False,pass,grade,the two OCR engines disagree,crops/b0052.png,271.61
+011,b0054,break,,12857000,125.0,269.66,269.66,0.8,,flag,,no independent check confirmed it,crops/b0054.png,ok
+011,b0055,break,,12858000,110.5,271.56,271.56,0.964,True,flag,ocr2,no independent check confirmed it,crops/b0055.png,ok
+011,b0057,break,,2193000,216.0,233.5,233.5,0.499,False,flag,,the two OCR engines disagree; no independent check confirmed it,crops/b0057.png,233.5
+011,b0058,break,,2193000,216.0,231.5,231.5,0.794,,flag,,no independent check confirmed it,crops/b0058.png,ok
+011,b0064,break,,9330000,56.0,228.37,228.37,0.981,True,flag,ocr2,no independent check confirmed it,crops/b0064.png,ok
+011,b0065,break,,9330000,76.5,23.0,23.0,0.775,,flag,,no independent check confirmed it,crops/b0065.png,ok
+011,b0067,break,,2193000,140.5,241.0,241.0,0.778,,flag,,no independent check confirmed it,crops/b0067.png,ok
+011,b0069,break,,2193000,169.5,0.0,0.0,0.169,False,flag,,the two OCR engines disagree; no independent check confirmed it,crops/b0069.png,237.5
+011,b0070,break,,2193000,91.0,247.42,247.42,0.774,,flag,,no independent check confirmed it,crops/b0070.png,ok
+011,b0072,break,,13136000,22.29,86.47,86.47,0.499,False,flag,,the two OCR engines disagree; no independent check confirmed it,crops/b0072.png,86.47
+011,b0073,break,,13136000,151.5,100.8,100.8,0.734,,flag,,no independent check confirmed it,crops/b0073.png,ok
+011,b0074,break,,13136000,300.98,107.8,107.8,0.799,,flag,,no independent check confirmed it,crops/b0074.png,ok
+011,b0075,break,,13136000,151.5,99.6,99.6,0.8,,flag,,no independent check confirmed it,crops/b0075.png,ok
+011,b0076,break,,13136000,151.5,89.7,89.7,0.798,,flag,,no independent check confirmed it,crops/b0076.png,ok
+011,b0077,break,,11090000,47.1,83.51,83.51,0.799,,flag,,no independent check confirmed it,crops/b0077.png,ok
+011,b0079,break,,6506000,37.98,270.3,270.3,0.5,False,flag,,the two OCR engines disagree; no independent check confirmed it,crops/b0079.png,270.3
+011,b0080,break,,12034000,88.0,260.7,260.7,0.758,,flag,,no independent check confirmed it,crops/b0080.png,ok
+011,b0081,break,,12034000,88.0,22.0,22.0,0.689,,flag,,no independent check confirmed it,crops/b0081.png,ok
+011,b0083,break,,12034000,181.72,257.0,257.0,0.499,False,flag,,the two OCR engines disagree; no independent check confirmed it,crops/b0083.png,257
+011,b0084,break,,12034000,88.0,14.0,14.0,0.135,False,flag,,the two OCR engines disagree; no independent check confirmed it,crops/b0084.png,missing
+011,b0087,break,,12034000,88.0,251.0,251.0,0.485,False,flag,,the two OCR engines disagree; no independent check confirmed it,crops/b0087.png,241
+011,b0088,break,,3960000,66.41,18.0,18.0,0.7,,flag,,no independent check confirmed it,crops/b0088.png,ok
+011,b0089,break,,7145000,276.72,220.0,220.0,0.799,,flag,,no independent check confirmed it,crops/b0089.png,ok
+011,b0090,break,,3964000,79.77,220.0,220.0,0.8,,flag,,no independent check confirmed it,crops/b0090.png,ok
+011,b0091,break,,3963000,147.5,220.0,220.0,0.5,False,flag,,the two OCR engines disagree; no independent check confirmed it,crops/b0091.png,220
+011,b0092,break,,3963000,110.0,204.21,204.21,0.8,,flag,,no independent check confirmed it,crops/b0092.png,ok
+011,b0093,break,,3964000,241.0,122.0,122.0,0.493,False,flag,,the two OCR engines disagree; no independent check confirmed it,crops/b0093.png,221
+011,b0096,break,,3963000,147.5,218.9,218.9,0.471,False,flag,,the two OCR engines disagree; no independent check confirmed it,crops/b0096.png,218.9
+011,b0097,break,,3964000,77.03,219.2,219.2,0.787,,flag,,no independent check confirmed it,crops/b0097.png,ok
+011,b0098,break,,7146000,66.6,218.25,218.25,0.799,,flag,,no independent check confirmed it,crops/b0098.png,ok
+011,b0099,break,,4302000,80.61,20.0,20.0,0.792,,flag,,no independent check confirmed it,crops/b0099.png,ok
+011,b0100,break,,4301000,350.42,19.09,19.09,0.8,,flag,,no independent check confirmed it,crops/b0100.png,ok
+011,b0101,break,,12460000,57.14,18.0,18.0,0.792,,flag,,no independent check confirmed it,crops/b0101.png,ok
+011,c0005,break,,5511000,244.9,270.0,270.0,0.798,,pass,grade,,crops/c0005.png,ok
+011,c0026,break,,7143000,164.71,294.0,294.0,0.797,,flag,,no independent check confirmed it,crops/c0026.png,ok
+011,c0034,break,,8269000,169.46,157.0,157.0,0.797,,pass,grade,,crops/c0034.png,ok
+011,missing:12857000:1,grade,,12857000,152.0,,,,,missing,,,,ok
+011,missing:12858000:1,grade,,12858000,61.1,,,,,missing,,,,ok
+011,missing:12860000:0,grade,,12860000,37.5,,,,,missing,,,,ok
+011,missing:12861000:0,grade,,12861000,37.94,,,,,missing,,,,ok
+011,missing:13099002-13100000-13101000-13102000:0,grade,,13100000,53.24,,,,,missing,,,,ok
+011,missing:13105000-13106000:0,grade,,13105000,114.03,,,,,missing,,,,ok
+011,missing:13105000-13106000:2,grade,,13106000,131.79,,,,,missing,,,,ok
+011,missing:2193000:0,grade,,2193000,255.94,,,,,missing,,,,ok
+011,missing:2193000:1,grade,,2193000,216.0,,,,,missing,,,,ok
+011,missing:2193000:2,grade,,2193000,192.75,,,,,missing,,,,ok
+011,missing:2193000:3,grade,,2193000,155.0,,,,,missing,,,,ok
+011,missing:2193000:4,grade,,2193000,115.75,,,,,missing,,,,ok
+011,missing:2193000:5,grade,,2193000,50.15,,,,,missing,,,,ok
+011,missing:3960000:0,grade,,3960000,48.8,,,,,missing,,,,ok
+011,missing:3960000:1,grade,,3960000,254.61,,,,,missing,,,,ok
+011,missing:3962000-3963000-3964000:1,grade,,3963000,128.75,,,,,missing,,,,ok
+011,missing:3962000-3963000-3964000:2,grade,,3963000,147.5,,,,,missing,,,,ok
+011,missing:3962000-3963000-3964000:3,grade,,3964000,3.0,,,,,missing,,,,ok
+011,missing:3962000-3963000-3964000:4,grade,,3964000,78.4,,,,,missing,,,,ok
+011,missing:5044000:0,grade,,5044000,36.62,,,,,missing,,,,ok
+011,missing:5045000:0,grade,,5045000,41.26,,,,,missing,,,,ok
+011,missing:5046000:0,grade,,5046000,64.61,,,,,missing,,,,ok
+011,missing:6459000-6460000:0,grade,,6460000,51.66,,,,,missing,,,,ok
+011,missing:6504000-6505000:0,grade,,6504000,196.93,,,,,missing,,,,ok
+011,missing:6506000:0,grade,,6506000,26.74,,,,,missing,,,,ok
+011,missing:6506000:1,grade,,6506000,54.75,,,,,missing,,,,ok
+011,missing:7136000-7137000-7138000-7139000:0,grade,,7136000,73.92,,,,,missing,,,,ok
+011,missing:7140000:0,grade,,7140000,65.13,,,,,missing,,,,ok
+011,missing:7141000:0,grade,,7141000,2.98,,,,,missing,,,,ok
+011,missing:8148000:0,grade,,8148000,169.88,,,,,missing,,,,ok
+011,missing:8448000-8449000:0,grade,,8448000,337.94,,,,,missing,,,,ok
+011,missing:8450000:0,grade,,8450000,241.51,,,,,missing,,,,ok
+011,t0160,grade,,3964000,163.64,0.87,0.87,0.998,True,flag,ocr2,printed 0.87% but elevations give 60.78%,crops/t0160.png,ok
+011,t0167,grade,,3964000,361.33,1.45,1.45,0.8,,flag,,printed 1.45% but elevations give 44.22%,crops/t0167.png,ok
+011,t0168,grade,,3962000,243.0,20.36,20.36,1.0,True,flag,ocr2,printed 20.36% but elevations give 20.12%,crops/t0168.png,ok
+011,t0169,grade,,3961000,226.99,15.27,15.27,0.5,False,flag,,printed 15.27% but elevations give 15.31%; the two OCR engines disagree; no independent check confirmed it,crops/t0169.png,15.27
+011,t0175,grade,,3964000,166.0,0.48,0.48,0.999,True,flag,ocr2,printed 0.48% but elevations give 60.78%,crops/t0175.png,ok
+011,t0176,grade,,3964000,403.49,4.51,4.51,0.627,,flag,,printed 4.51% but elevations give 44.22%,crops/t0176.png,ok
+011,t0181,grade,,8269000,246.63,15.27,15.27,1.0,True,flag,ocr2,printed 15.27% but elevations give 15.23%; no independent check confirmed it,crops/t0181.png,ok
+011,t0185,grade,,7595000,258.33,14.51,14.51,0.56,,flag,,printed 14.51% but elevations give 0.72%,crops/t0185.png,ok
+011,t0201,grade,,12459000,166.24,1.58,1.58,0.676,,flag,,printed 1.58% but elevations give 1.61%; no independent check confirmed it,crops/t0201.png,ok
+011,t0204,grade,,8154000,142.66,6.55,6.55,1.0,True,flag,ocr2,printed 6.55% but elevations give 5.43%,crops/t0204.png,ok
+011,t0205,grade,,7145000,129.78,18.18,18.18,0.5,False,flag,,not on a block with known elevations at both ends; the two OCR engines disagree; no independent check confirmed it,crops/t0205.png,18.18
+011,t0206,grade,,8154000,132.66,5.45,5.45,0.799,,flag,,printed 5.45% but elevations give 5.43%; no independent check confirmed it,crops/t0206.png,ok
+011,t0207,grade,,7595000,127.15,0.73,0.73,0.8,,pass,grade,,crops/t0207.png,ok
+011,t0211,grade,,8269000,75.68,3.64,3.64,1.0,True,pass,grade;ocr2,,crops/t0211.png,ok
+011,t0232,grade,,8446000,244.88,12.85,12.85,1.0,True,pass,grade;ocr2,,crops/t0232.png,ok
+011,t0233,grade,,8447000,221.95,21.09,21.09,0.5,False,flag,,printed 21.09% but elevations give 21.12%; the two OCR engines disagree; no independent check confirmed it,crops/t0233.png,21.09
+011,t0247,grade,,8153000,151.25,1.09,1.09,0.8,,pass,grade,,crops/t0247.png,ok
+011,t0252,grade,,12458000,141.41,12.0,12.0,0.799,,flag,,printed 12.0% but elevations give 11.89%,crops/t0252.png,ok
+011,t0253,grade,,7144000,121.44,5.82,5.82,0.5,False,flag,,printed 5.82% but elevations give 5.87%; the two OCR engines disagree,crops/t0253.png,5.82
+011,t0254,grade,,8267000,124.6,7.27,7.27,0.499,False,pass,grade,the two OCR engines disagree,crops/t0254.png,7.27
+011,t0255,grade,,7594000,126.82,7.27,7.27,0.499,False,flag,,printed 7.27% but elevations give 7.29%; the two OCR engines disagree; no independent check confirmed it,crops/t0255.png,7.27
+011,t0262,grade,,6501000,62.96,1.91,1.91,0.581,,flag,,printed 1.91% but elevations give 9.71%,crops/t0262.png,ok
+011,t0279,grade,,6503000,246.71,21.09,21.09,1.0,True,flag,ocr2,printed 21.09% but elevations give 20.76%,crops/t0279.png,ok
+011,t0283,grade,,6502000,128.86,9.7,9.7,1.0,True,pass,grade;ocr2,,crops/t0283.png,ok
+011,t0285,grade,,6507002,120.15,14.51,14.51,0.486,,flag,,printed 14.51% but elevations give 12.15%,crops/t0285.png,ok
+011,t0292,grade,,7143000,253.75,5.82,5.82,0.8,,flag,,printed 5.82% but elevations give 5.58%,crops/t0292.png,ok
+011,t0309,grade,,7592000,149.83,12.73,12.73,0.8,,flag,,printed 12.73% but elevations give 12.70%; no independent check confirmed it,crops/t0309.png,ok
+011,t0310,grade,,8152000,147.72,2.91,2.91,0.497,False,pass,grade,the two OCR engines disagree,crops/t0310.png,2.91
+011,t0312,grade,,8266000,142.01,8.36,8.36,0.5,False,flag,,printed 8.36% but elevations give 8.39%; the two OCR engines disagree; no independent check confirmed it,crops/t0312.png,8.36
+011,t0315,grade,,12456000,126.78,14.55,14.55,0.8,,flag,,printed 14.55% but elevations give 14.58%; no independent check confirmed it,crops/t0315.png,ok
+011,t0317,grade,,7143000,84.04,10.18,10.18,0.947,True,flag,ocr2,printed 10.18% but elevations give 10.72%,crops/t0317.png,ok
+011,t0331,grade,,5510002,129.42,18.18,18.18,0.8,,pass,grade,,crops/t0331.png,ok
+011,t0332,grade,,5512000,259.26,12.61,12.61,0.5,False,flag,,printed 12.61% but elevations give 12.53%; the two OCR engines disagree,crops/t0332.png,12.61
+011,t0333,grade,,5511000,141.94,31.52,31.52,0.8,,flag,,printed 31.52% but elevations give 31.48%; no independent check confirmed it,crops/t0333.png,ok
+011,t0334,grade,,5511000,361.69,4.85,4.85,0.8,,pass,grade,,crops/t0334.png,ok
+011,t0335,grade,,5509000,39.52,8.48,8.48,1.0,True,pass,grade;ocr2,,crops/t0335.png,ok
+011,t0347,grade,,7142000,97.11,10.91,10.91,0.732,,flag,,printed 10.91% but elevations give 11.41%,crops/t0347.png,ok
+011,t0349,grade,,8265000,15.83,22.18,22.18,1.0,True,flag,ocr2,printed 22.18% but elevations give 22.27%,crops/t0349.png,ok
+011,t0360,grade,,2976000,148.92,17.51,17.51,0.665,,flag,,not on a block with known elevations at both ends; no independent check confirmed it,crops/t0360.png,ok
+011,t0362,grade,,7591000,150.62,29.09,29.09,1.0,True,flag,ocr2,printed 29.09% but elevations give 29.14%,crops/t0362.png,ok
+011,t0368,grade,,7142000,29.79,10.91,10.91,0.497,False,flag,,printed 10.91% but elevations give 11.41%; the two OCR engines disagree,crops/t0368.png,10.91
+011,t0374,grade,,10953000,86.09,8.75,8.75,0.798,,flag,,not on a block with known elevations at both ends; no independent check confirmed it,crops/t0374.png,ok
+011,t0375,grade,,12454000,136.23,21.45,21.45,0.499,False,flag,,printed 21.45% but elevations give 21.42%; the two OCR engines disagree; no independent check confirmed it,crops/t0375.png,21.45
+011,t0378,grade,,8151000,126.11,2.91,2.91,0.999,True,pass,grade;ocr2,,crops/t0378.png,ok
+011,t0395,grade,,2976000,95.45,10.08,10.08,0.792,,flag,,not on a block with known elevations at both ends; no independent check confirmed it,crops/t0395.png,ok
+011,t0413,grade,,11796000,127.34,27.63,27.63,0.537,,flag,,not independently checked: a cross-street width was inferred from this grade; no independent check confirmed it,crops/t0413.png,ok
+011,t0421,grade,,12859000,188.65,7.27,7.27,0.799,,flag,,printed 7.27% but elevations give 7.24%; no independent check confirmed it,crops/t0421.png,ok
+011,t0422,grade,,12858000,156.91,11.88,11.88,0.793,,flag,,printed 11.88% but elevations give 22.29%,crops/t0422.png,ok
+011,t0423,grade,,12856000,26.19,13.58,13.58,0.5,False,flag,,printed 13.58% but elevations give 13.80%; the two OCR engines disagree,crops/t0423.png,13.58
+011,t0424,grade,,12853000,235.6,13.58,13.58,1.0,True,pass,grade;ocr2,,crops/t0424.png,ok
+011,t0425,grade,,12857000,209.39,0.1,0.1,0.8,,pass,grade,,crops/t0425.png,ok
+011,t0426,grade,,12857000,89.6,4.49,4.0,0.5,False,flag,,printed 4.0% but elevations give 4.07%; the two OCR engines disagree,crops/t0426.png,4.49
+011,t0441,grade,,13395000,47.97,1.01,1.01,0.565,,flag,,not on a block with known elevations at both ends; no independent check confirmed it,crops/t0441.png,ok
+011,t0454,grade,,7138000,9.95,8.73,8.73,1.0,True,flag,ocr2,printed 8.73% but elevations give 6.89%,crops/t0454.png,ok
+011,t0462,grade,,8262000,156.35,10.55,10.55,0.5,False,flag,,printed 10.55% but elevations give 10.45%; the two OCR engines disagree,crops/t0462.png,10.55
+011,t0463,grade,,8149000,152.24,10.91,10.91,0.8,,flag,,printed 10.91% but elevations give 10.87%; no independent check confirmed it,crops/t0463.png,ok
+011,t0475,grade,,7589000,126.87,26.18,26.18,1.0,True,flag,ocr2,printed 26.18% but elevations give 26.00%,crops/t0475.png,ok
+011,t0478,grade,,12452000,128.38,23.27,23.27,1.0,True,flag,ocr2,printed 23.27% but elevations give 23.12%,crops/t0478.png,ok
+011,t0502,grade,,6464000,195.27,8.73,8.73,1.0,True,pass,grade;ocr2,,crops/t0502.png,ok
+011,t0503,grade,,6463000,41.56,16.73,16.73,0.8,,flag,,printed 16.73% but elevations give 16.77%; no independent check confirmed it,crops/t0503.png,ok
+011,t0504,grade,,6461000,403.98,11.11,11.11,0.676,,pass,grade,,crops/t0504.png,ok
+011,t0505,grade,,6461000,187.59,0.49,0.49,0.8,,pass,grade,,crops/t0505.png,ok
+011,t0516,grade,,7135000,192.45,4.0,4.0,0.798,,pass,grade,,crops/t0516.png,ok
+011,t0517,grade,,12451000,184.24,22.55,22.55,1.0,True,pass,grade;ocr2,,crops/t0517.png,ok
+011,t0519,grade,,7588000,179.52,5.09,5.09,0.8,,flag,,printed 5.09% but elevations give 4.92%,crops/t0519.png,ok
+011,t0520,grade,,8261000,169.55,18.55,18.55,0.8,,pass,grade,,crops/t0520.png,ok
+011,t0546,grade,,13605000,44.05,5.52,5.52,0.632,,flag,,not on a block with known elevations at both ends; no independent check confirmed it,crops/t0546.png,ok
+011,t0561,grade,,13103000,228.84,12.61,12.61,0.499,False,pass,grade,the two OCR engines disagree,crops/t0561.png,12.61
+011,t0562,grade,,13104000,380.69,11.64,11.64,0.799,,flag,,printed 11.64% but elevations give 7.05%,crops/t0562.png,ok
+011,t0563,grade,,13105000,240.56,11.15,11.15,0.999,True,flag,ocr2,printed 11.15% but elevations give 2.71%,crops/t0563.png,ok
+011,t0566,grade,,13104000,139.26,2.42,2.42,0.8,,flag,,printed 2.42% but elevations give 7.05%,crops/t0566.png,ok
+011,t0162,width,,3964000,226.04,69.17,69.17,1.0,True,pass,ocr2;width,,crops/t0162.png,ok
+011,t0164,width,,3961000,287.19,68.4,68.4,0.98,True,pass,ocr2;width,,crops/t0164.png,ok
+011,t0165,width,,3962000,158.61,68.75,68.75,0.926,True,pass,ocr2;width,,crops/t0165.png,ok
+011,t0166,width,,3960000,327.98,68.75,68.75,0.99,True,flag,ocr2,"printed width 68.75 ft, right of way gives 67.0 ft; no independent check confirmed it",crops/t0166.png,ok
+011,t0196,width,,7595000,222.31,69.08,69.08,0.5,False,pass,width,the two OCR engines disagree,crops/t0196.png,69.08
+011,t0197,width,,8154000,211.28,68.92,68.92,0.966,True,pass,ocr2;width,,crops/t0197.png,ok
+011,t0198,width,,7145000,203.48,69.29,69.29,0.5,False,pass,width,the two OCR engines disagree,crops/t0198.png,69.29
+011,t0208,width,,8269000,130.29,68.04,68.04,0.927,True,pass,ocr2;width,,crops/t0208.png,ok
+011,t0210,width,,12459000,111.13,68.5,68.5,0.47,False,flag,,"printed width 68.5 ft, right of way gives 62.37 ft; the two OCR engines disagree; no independent check confirmed it",crops/t0210.png,68.5
+011,t0224,width,,8447000,297.89,68.73,68.73,0.936,True,pass,ocr2;width,,crops/t0224.png,ok
+011,t0225,width,,8450000,214.32,68.33,68.33,0.949,True,pass,ocr2;width,,crops/t0225.png,ok
+011,t0227,width,,8446000,287.14,68.94,68.94,0.999,True,pass,ocr2;width,,crops/t0227.png,ok
+011,t0238,width,,12458000,229.47,67.54,67.54,0.961,True,pass,ocr2;width,,crops/t0238.png,ok
+011,t0239,width,,8153000,209.4,68.75,68.75,0.922,True,pass,ocr2;width,,crops/t0239.png,ok
+011,t0240,width,,8268000,46.77,68.46,68.46,0.926,True,pass,ocr2;width,,crops/t0240.png,ok
+011,t0242,width,,7594000,200.08,68.75,68.75,0.941,True,pass,ocr2;width,,crops/t0242.png,ok
+011,t0245,width,,7144000,183.46,69.25,69.25,0.914,True,pass,ocr2;width,,crops/t0245.png,ok
+011,t0273,width,,6505000,38.42,69.13,69.13,0.75,,flag,width,"HYDE ST: printed and computed grades disagree; HYDE ST: printed and computed grades disagree; HYDE ST: printed and computed grades disagree; HYDE ST: grade implies 274.9 ft, widths give 272.4 ft",crops/t0273.png,ok
+011,t0274,width,,6503000,298.31,68.63,68.63,0.988,True,pass,ocr2;width,,crops/t0274.png,ok
+011,t0276,width,,6502000,180.08,68.75,68.75,0.966,True,pass,ocr2;width,,crops/t0276.png,ok
+011,t0280,width,,6507002,6.66,69.0,69.0,0.653,,flag,,no independent check confirmed it,crops/t0280.png,ok
+011,t0295,width,,8266000,245.0,68.38,68.38,0.968,True,pass,ocr2;width,,crops/t0295.png,ok
+011,t0297,width,,7593000,64.6,68.57,68.57,0.933,True,pass,ocr2;width,,crops/t0297.png,ok
+011,t0299,width,,12457000,51.76,67.64,67.64,0.761,,pass,width,,crops/t0299.png,ok
+011,t0300,width,,8152000,212.14,68.5,68.5,0.5,False,pass,width,the two OCR engines disagree,crops/t0300.png,68.5
+011,t0303,width,,7143000,204.11,69.5,69.5,0.909,True,pass,ocr2;width,,crops/t0303.png,ok
+011,t0321,width,,7592000,87.43,68.75,68.75,1.0,True,pass,ocr2;width,,crops/t0321.png,ok
+011,t0327,width,,5512000,333.94,68.27,68.27,0.961,True,pass,ocr2;width,,crops/t0327.png,ok
+011,t0328,width,,5509000,93.5,68.63,68.63,0.983,True,pass,ocr2;width,,crops/t0328.png,ok
+011,t0329,width,,5511000,198.3,68.33,68.33,0.48,False,pass,width,the two OCR engines disagree,crops/t0329.png,68.33
+011,t0330,width,,5510002,230.26,68.79,68.79,0.932,True,pass,ocr2;width,,crops/t0330.png,ok
+011,t0348,width,,7591000,226.08,68.6,68.6,1.0,True,pass,ocr2;width,,crops/t0348.png,ok
+011,t0350,width,,8151000,215.4,68.88,68.88,0.465,False,pass,width,the two OCR engines disagree,crops/t0350.png,68.88
+011,t0351,width,,12455000,47.0,67.04,67.04,1.0,True,pass,ocr2;width,,crops/t0351.png,ok
+011,t0373,width,,8264000,154.62,68.25,68.25,1.0,True,pass,ocr2;width,,crops/t0373.png,ok
+011,t0376,width,,7142000,32.76,69.13,69.13,0.998,True,flag,ocr2;width,"UNION ST: printed and computed grades disagree; UNION ST: printed and computed grades disagree; UNION ST: grade implies 260.1 ft, widths give 261.2 ft",crops/t0376.png,ok
+011,t0417,width,,12856000,114.44,68.75,68.75,0.929,True,pass,ocr2;width,,crops/t0417.png,ok
+011,t0418,width,,12853000,279.5,67.25,67.25,0.798,,flag,,"printed width 67.25 ft, right of way gives 68.28 ft; no independent check confirmed it",crops/t0418.png,ok
+011,t0419,width,,12859000,241.95,68.72,68.72,0.925,True,pass,ocr2;width,,crops/t0419.png,ok
+011,t0420,width,,12858000,107.8,68.71,68.71,0.8,,pass,width,,crops/t0420.png,ok
+011,t0448,width,,8149000,212.62,68.92,68.92,0.921,True,pass,ocr2;width,,crops/t0448.png,ok
+011,t0451,width,,12453000,38.19,66.88,66.88,0.93,True,pass,ocr2;width,,crops/t0451.png,ok
+011,t0452,width,,7590000,37.15,68.63,68.63,0.932,True,pass,ocr2;width,,crops/t0452.png,ok
+011,t0483,width,,7137000,21.93,68.91,68.91,0.456,False,flag,,"printed width 68.91 ft, right of way gives 32.52 ft; the two OCR engines disagree; no independent check confirmed it",crops/t0483.png,68.91
+011,t0497,width,,6465000,20.2,68.56,68.56,0.999,True,pass,ocr2;width,,crops/t0497.png,ok
+011,t0498,width,,6463000,135.55,68.54,68.54,1.0,True,pass,ocr2;width,,crops/t0498.png,ok
+011,t0499,width,,6461000,249.93,68.71,68.71,0.934,True,pass,ocr2;width,,crops/t0499.png,ok
+011,t0500,width,,6464000,279.25,68.81,68.81,0.476,False,pass,width,the two OCR engines disagree,crops/t0500.png,68.81
+011,t0501,width,,6459000,169.58,68.5,68.5,0.766,,pass,width,,crops/t0501.png,ok
+011,t0525,width,,7135000,131.33,69.25,69.25,0.978,True,pass,ocr2;width,,crops/t0525.png,ok
+011,t0527,width,,8148000,124.27,68.75,68.75,0.945,True,pass,ocr2;width,,crops/t0527.png,ok
+011,t0528,width,,8261000,112.24,68.75,68.75,0.937,True,pass,ocr2;width,,crops/t0528.png,ok
+011,t0529,width,,7588000,112.0,69.02,69.02,0.931,True,pass,ocr2;width,,crops/t0529.png,ok
+011,t0530,width,,12451000,107.99,66.54,66.54,1.0,True,pass,ocr2;width,,crops/t0530.png,ok
+011,t0555,width,,13104000,299.73,68.58,68.58,0.0,,pass,width,,crops/t0555.png,ok
+011,t0556,width,,13101000,53.65,68.63,68.63,0.731,,flag,,no independent check confirmed it,crops/t0556.png,ok
+011,t0557,width,,13100000,99.97,68.75,68.75,0.936,True,flag,ocr2,no independent check confirmed it,crops/t0557.png,ok
+011,t0558,width,,13103000,287.2,68.42,68.42,0.958,True,pass,ocr2;width,,crops/t0558.png,ok
+011,t0559,width,,13099002,121.91,68.75,68.75,0.97,True,pass,ocr2;width,,crops/t0559.png,ok
