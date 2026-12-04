@@ -46,7 +46,7 @@ nodes (17) and printed grades (18), OCR engines disagree (21).
    report), then make trials cheap: recompute only the blocks that touch the changed
    item, cache DEM elevations per node, cap trials per sheet. Do this before idea 2 if
    the timing confirms it; keep results identical on 011/090.
-1. Make the workflow show what a pass needs to debug: append to the PR comment (or
+1. [TRIED pass 1, kept] Make the workflow show what a pass needs to debug: append to the PR comment (or
    the job summary) a collapsible list of every unresolved value on 011 and 090 with
    kind, node/segment, station, value read, all engine readings, evidence and reasons.
    Workflow artifacts can't be downloaded from these sessions.
@@ -64,6 +64,42 @@ nodes (17) and printed grades (18), OCR engines disagree (21).
    are missing (neighbouring sheets, DEM tolerance appropriate to the slope).
 6. Hyde St block on 011: printed 10.91% vs computed 11.41% with correct elevations;
    likely a missed break or a wrong span split.
+7. Spans with no printed grade ("missing" grade items, 32 on 011, e.g. ALLEN ST 6 spans,
+   CHESTNUT ST 3962000-3964000 4 spans, VALLEJO/UNION/EASTMAN 3 each). Look at the text
+   candidates near those spans: are grades read but attached to another span/segment,
+   skipped as off-street, or labelled "feet"/"none"? (The unresolved table now lists them.)
+8. Huge grade mismatches point to wrong spans, not misreads: CHESTNUT ST printed 0.87/0.48%
+   vs computed 60.78% and 1.45/4.51% vs 44.22%; JONES ST 14.51% vs 0.72% (the same 14.51%
+   is also attached on GREENWICH ST 6507002, so one label may sit on two streets);
+   VALLEJO 11.15% vs 2.71%, UNION 11.88% vs 22.29%. Probably break elevations not used as
+   span ends, or a grade attached to the wrong segment near an intersection.
+9. Break items read as small integers (0, 14, 18, 20, 22, 23 on 011: SOUTHARD PL, MOORE PL,
+   TAYLOR ST, COLUMBUS AVE, CHESTNUT ST, DELGADO PL) are almost certainly station/distance
+   labels taken as break elevations. Reject a break elevation far (> ~30 ft) from the
+   elevations at both ends of its block, or relabel those as feet.
 
 ## Passes
-IN PROGRESS 2026-12-04T23:15Z
+
+### Pass 1 (2026-12-04 23:15-23:30Z): idea 1, unresolved details in the PR comment - kept
+
+- Opened draft PR #11. The owner's 7-sheet run on main (35cc349) had finished (publish
+  23:14Z), so nothing was in progress.
+- Change: `report --unresolved FILE` writes collapsible per-sheet markdown tables of every
+  unresolved value (item, kind, status, street names, node or segment @ station, printed
+  station for breaks, value read and used, node alternatives, each engine's raw reading
+  and confidence, evidence codes, reasons), capped at 40k characters. The publish job
+  appends it to the summary and PR comment. report.json's `unresolved` entries gained
+  `where`, `readings`, `alternatives`, `evidence`, `printed_station`. Test added.
+- Results identical (a reporting change): 011 135 accepted / 92 unresolved / 32 missing,
+  answer key 135 correct, 0 wrong, 0 false detections, recall 0.5973 (before and after);
+  090 55 / 56 / 13 (before and after). Kept although recall did not rise: it changes no
+  values and the pass prompt asks for it first. thresholds.json unchanged.
+- Notes for the next pass: the PR run (commit e35973e) took only ~3 minutes end to end
+  for 011 + 090 (OCR/DEM caches warm), so speed (idea 0) is not visible on these two
+  sheets; it matters for the full 7-sheet runs. The PR comment table is now the place to
+  look: on 011 the "no independent check" items are 43 breaks, 7 widths and a few grades
+  on blocks without elevations; 32 "missing" are spans with no printed grade found (new
+  idea 7); several grade mismatches are far too large to be misreads (new idea 8); some
+  break elevations are clearly misread station labels (new idea 9). Next: idea 0 only if
+  timing can be measured cheaply, otherwise idea 2 (with ideas 8/9, which look like its
+  causes).
