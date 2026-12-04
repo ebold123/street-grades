@@ -177,7 +177,7 @@ jobs:
         if: always()
         run: |
           uv run dpw-digitize report --title "DPW digitize: $SHEETS" --summary "$RUNNER_TEMP/summary.md"
-          uv run dpw-digitize score --markdown "$RUNNER_TEMP/summary.md"
+          uv run dpw-digitize score --strict --markdown "$RUNNER_TEMP/summary.md"
           echo "" >> "$RUNNER_TEMP/summary.md"
           echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} (reports, crops and answer keys are in its artifacts)" >> "$RUNNER_TEMP/summary.md"
           cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"

@@ -20,6 +20,7 @@ not_found (a real value the run has no item for), precision and recall.
 from __future__ import annotations
 
 import csv
+import json
 from pathlib import Path
 
 from .work import Work, sheet_slug
@@ -132,3 +133,17 @@ def markdown(scores: dict) -> str:
             where = f"node {w['node']}" if w["node"] is not None else f"segment {w['segment']}"
             lines.append(f"- **{sheet}: accepted wrong {w['kind']}** at {where}: {w['accepted']} (key says {w['truth']})")
     return "\n".join(lines) + "\n"
+
+
+def problems(scores: dict) -> list[str]:
+    """Accepted wrong values, and recall below tests/answer_keys/thresholds.json."""
+    path = keys_dir() / "thresholds.json"
+    thresholds = json.loads(path.read_text()) if path.exists() else {}
+    out = []
+    for sheet, s in scores.items():
+        if s["accepted_wrong"] or s["false_detections_accepted"]:
+            out.append(f"{sheet}: {s['accepted_wrong'] + s['false_detections_accepted']} wrong values accepted")
+        floor = thresholds.get(sheet, {}).get("min_recall")
+        if floor is not None and (s["recall"] or 0) < floor:
+            out.append(f"{sheet}: recall {s['recall']} below {floor}")
+    return out

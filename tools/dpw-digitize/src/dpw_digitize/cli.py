@@ -190,7 +190,9 @@ def export(work: WorkOpt = default_work_dir(),
 
 @app.command()
 def score(sheets: Sheets = None, work: WorkOpt = default_work_dir(),
-          markdown: Annotated[Optional[Path], typer.Option(help="Append a markdown table to this file.")] = None):
+          markdown: Annotated[Optional[Path], typer.Option(help="Append a markdown table to this file.")] = None,
+          strict: Annotated[bool, typer.Option("--strict", help="Fail if a wrong value is accepted or recall falls "
+                                                               "below tests/answer_keys/thresholds.json.")] = False):
     """Compare accepted values with the answer keys in tests/answer_keys/."""
     w = _work(work)
     results = score_step.score_all(w, [sheet_slug(s) for s in sheets] if sheets else None)
@@ -201,6 +203,11 @@ def score(sheets: Sheets = None, work: WorkOpt = default_work_dir(),
     if markdown and results:
         with markdown.open("a") as f:
             f.write(score_step.markdown(results))
+    problems = score_step.problems(results)
+    for p in problems:
+        typer.echo(f"score: {p}", err=True)
+    if strict and problems:
+        raise typer.Exit(1)
 
 
 @app.command("check-overrides")

@@ -105,7 +105,7 @@ reasons, and the crop to look at, with an empty `correct_value` column. Fill it 
 once for sheet 011 (and 090): a number, `ok` when `value_read` is right, or `missing`
 for a false detection. Save it as `tests/answer_keys/011.csv`. Every later run is
 scored against it (`dpw-digitize score`, the publish job's summary, MANIFEST.json),
-and `tests/test_answer_keys.py` fails if a wrong value is ever accepted.
+and `tests/test_answer_keys.py` and the publish job (`score --strict`) fail if a wrong value is ever accepted or recall drops below `tests/answer_keys/thresholds.json`.
 
 ## Steps
 
