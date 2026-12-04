@@ -22,7 +22,9 @@ Evidence codes, recorded per value:
   override  set by overrides.yaml
 
 A value is accepted ("pass") when it has at least one code other than ocr2 and no
-reason against it of severity ACCEPT_BELOW or more, or when an override set it. Every
+reason against it of severity ACCEPT_BELOW or more, or when an override set it. A
+reading the solver switched to needs more: grade evidence from two spans, or another
+kind of evidence, since it was chosen to make a grade check pass. Every
 other value with a reading is "flag" (unresolved; the map keeps its DEM estimate
 there), and an expected value with no reading is "missing". The solver (solve.py)
 calls compute() with alternative readings to find the set that passes most checks.
@@ -214,11 +216,18 @@ def compute(work: Work, sheet: str, *, network: Network | None = None, terrain=N
             it["evidence"] = ["override"]
             it["status"] = "missing" if it["value"] is None else "pass"
             continue
-        it["evidence"] = sorted(ev[it["id"]])
+        codes = {c for c in ev[it["id"]] if not c.startswith("_")}
+        it["evidence"] = sorted(codes)
         if it["value"] is None:
             it["status"] = "missing"
             continue
-        independent = ev[it["id"]] & INDEPENDENT
+        independent = codes & INDEPENDENT
+        if it["solver"]:
+            # The solver picked this reading to make grade checks pass, so one matching
+            # span proves little. It needs another kind of evidence, or two spans.
+            spans = sum(1 for c in ev[it["id"]] if c.startswith("_span:"))
+            if "grade" in independent and spans < 2:
+                independent = independent - {"grade"}
         if not independent and it["severity"] < ACCEPT_BELOW:
             flag(it["id"], "no independent check confirmed it", 0.5)
         it["status"] = "pass" if independent and it["severity"] < ACCEPT_BELOW else "flag"
@@ -406,13 +415,10 @@ def _check_block(chain, network, items, elev, widths_by_seg, node_item, used, fl
             else:
                 span["status"] = "pass"
                 # Evidence for the printed grade and for the two values that bound the span.
-                ev[it["id"]].add("grade")
-                for end in (s0, s1):
-                    for bound in bounds_at(end):
-                        ev[bound].add("grade")
-                for e in ends:
-                    if e["item"]:
-                        ev[e["item"]].add("grade")
+                span_tag = f"_span:{chain.key}:{i}"  # counts distinct spans; not shown
+                for iid in [it["id"], *(b for end in (s0, s1) for b in bounds_at(end)),
+                            *(e["item"] for e in ends if e["item"])]:
+                    ev[iid].update(("grade", span_tag))
         block["spans"].append(span)
 
     # Implied length vs widths, and skewed corners.

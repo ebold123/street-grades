@@ -127,4 +127,8 @@ def markdown(scores: dict) -> str:
     for sheet, s in scores.items():
         lines.append(f"| {sheet} | {s['rows']} | {s['accepted_correct']} | {s['accepted_wrong']} | "
                      f"{s['false_detections_accepted']} | {s['unresolved']} | {s['not_found']} | {s['precision']} | {s['recall']} |")
+    for sheet, s in scores.items():
+        for w in s["wrong"]:
+            where = f"node {w['node']}" if w["node"] is not None else f"segment {w['segment']}"
+            lines.append(f"- **{sheet}: accepted wrong {w['kind']}** at {where}: {w['accepted']} (key says {w['truth']})")
     return "\n".join(lines) + "\n"
