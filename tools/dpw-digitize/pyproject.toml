@@ -1,0 +1,37 @@
+[project]
+name = "dpw-digitize"
+version = "0.1.0"
+description = "Digitize SF Public Works grade-map sheets into official street grades for street-grades"
+requires-python = ">=3.14"
+dependencies = [
+    "opencv-python-headless>=4.10",
+    "numpy>=2.0",
+    "pillow>=10.4",
+    "shapely>=2.0",
+    "pyproj>=3.6",
+    "scipy>=1.13",
+    "httpx>=0.27",
+    "typer>=0.12",
+    # OCR. Tesseract itself comes from the OS (apt install tesseract-ocr).
+    "pytesseract>=0.3.13",
+    # RapidOCR: PaddleOCR's models on ONNX Runtime. onnxruntime has no Python 3.15
+    # wheels yet, which is why the tool runs on 3.14.
+    "rapidocr>=3.4",
+    "onnxruntime>=1.20",
+]
+
+[project.scripts]
+dpw-digitize = "dpw_digitize.cli:app"
+
+[dependency-groups]
+dev = ["pytest>=8"]
+
+[build-system]
+requires = ["hatchling"]
+build-backend = "hatchling.build"
+
+[tool.hatch.build.targets.wheel]
+packages = ["src/dpw_digitize"]
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

@@ -73,6 +73,38 @@ Properties on each block (GeoJSON feature):
 
 Flagged blocks are drawn dashed and gray in the viewer instead of being silently included.
 
+## Official SF grades (local builds only)
+
+San Francisco Public Works publishes surveyed grades as scanned sheets. `tools/dpw-digitize`
+turns them into a reviewed dataset in `data/sf-dpw/` (git-ignored; nothing derived from the
+sheets is published). A local build can use it:
+
+```sh
+npm run data -- sf --dpw ../data/sf-dpw --cnn ~/dpw-work/cnn/streets.geojson
+```
+
+Blocks covered by the dataset are drawn on the city's CNN centrelines with the official
+grade and replace the DEM blocks along the same street; everywhere else keeps the DEM
+estimate. `--cnn` should be the digitizer's CNN snapshot so segment IDs match (without it,
+DataSF is fetched and cached). The deploy workflow never passes `--dpw`.
+
+Official blocks keep the fields above (`grade` is the net grade between property lines,
+`max_grade` the steepest span between grade breaks) and add:
+
+| Property | Meaning |
+|---|---|
+| `source` | `dpw` |
+| `cnn`, `cnns` | First CNN segment, and all segments in the block |
+| `grade_official` | Steepest printed grade, % |
+| `grade_spans` | Printed grade of each span between breaks, e.g. `31.52 / 4.85` |
+| `grade_dem`, `max_grade_dem` | The DEM estimate for the same geometry |
+| `dpw_sheet`, `dpw_revised`, `dpw_sheet_url` | Sheet number, title-block revision, TIFF link |
+| `flag` | `dpw_conflict` when the reviewed grade and elevations disagree (drawn dashed) |
+| `dpw_missing`, `dpw_see` | A span with no printed grade; a "See Q-..." pointer |
+
+The build log and `<region>.meta.json` (`dpw`) report how many blocks were replaced and the
+DEM-vs-official comparison (mean, median and 90th percentile difference in steepest grade).
+
 ## Precomputing and hosting
 
 The pipeline runs offline and the viewer needs no backend.

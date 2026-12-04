@@ -4,6 +4,8 @@
 //   node pipeline/build.js sf
 //   node pipeline/build.js --bbox -122.52,37.70,-122.35,37.82 --name mycity
 //   node pipeline/build.js --fixture        # synthetic city, no network
+//   node pipeline/build.js sf --dpw ../data/sf-dpw --cnn ~/dpw-work/cnn/streets.geojson
+//                                           # official grades where digitized (local only)
 //
 // Writes public/data/<id>.geojson and <id>.meta.json, and, if `tippecanoe` is
 // on your PATH, public/data/<id>.pmtiles as well.
@@ -15,7 +17,11 @@ import { parseArgs } from "node:util";
 import { fetchTileHttp, TerrainDem } from "./dem.js";
 import { FIXTURE_BBOX, fixtureFetchTile, fixtureWays } from "./fixture.js";
 import { fetchWays } from "./overpass.js";
+import { extent } from "./geo.js";
+import { mergeFeatures } from "./merge.js";
 import { computeFeatures, summarize } from "./pipeline.js";
+import { loadCnn } from "./sources/cnn.js";
+import { buildDpwFeatures, loadDpw } from "./sources/dpw.js";
 import { parseBbox, REGIONS } from "./regions.js";
 
 const { values, positionals } = parseArgs({
@@ -28,6 +34,8 @@ const { values, positionals } = parseArgs({
     out: { type: "string", default: "public/data" },
     cache: { type: "string", default: ".cache" },
     fixture: { type: "boolean", default: false },
+    dpw: { type: "string" },
+    cnn: { type: "string" },
     "no-pmtiles": { type: "boolean", default: false },
     help: { type: "boolean", short: "h", default: false },
   },
@@ -46,6 +54,10 @@ Options:
   --out <dir>                    Output directory (default public/data)
   --cache <dir>                  Download cache (default .cache)
   --fixture                      Use the synthetic test city (no network)
+  --dpw <dir>                    Use official SF Public Works grades from this folder
+                                 (data/sf-dpw, written by tools/dpw-digitize export)
+  --cnn <file>                   CNN streets GeoJSON for --dpw (default: fetch DataSF);
+                                 use the digitizer's snapshot so segment IDs match
   --no-pmtiles                   Skip tippecanoe even if it is installed`);
 }
 
@@ -93,7 +105,48 @@ async function main() {
     cacheDir: values.fixture ? undefined : path.join(values.cache, "dem"),
   });
 
-  const { features } = await computeFeatures({ ways, dem, stepM, log });
+  let { features } = await computeFeatures({ ways, dem, stepM, log });
+
+  let dpwMeta = null;
+  if (values.dpw) {
+    const network = await loadCnn({
+      file: values.cnn,
+      cacheFile: path.join(values.cache, "cnn", "streets.geojson"),
+      log,
+    });
+    const data = await loadDpw(values.dpw);
+    const built = buildDpwFeatures({ network, dpw: data });
+    for (const w of built.warnings.slice(0, 20)) log(`DPW: ${w}`);
+    if (built.warnings.length > 20) log(`DPW: ... ${built.warnings.length - 20} more warnings`);
+    if (built.features.length) {
+      await dem.prefetch(extent(built.features.map((f) => f.geometry.coordinates)));
+    }
+    const merged = mergeFeatures(features, built.features, { dem, stepM });
+    features = merged.features;
+    dpwMeta = {
+      blocks: built.features.length,
+      replaced_dem_blocks: merged.replaced,
+      sheets: [...new Set(data.sheets.map((s) => s.sheet))],
+      conflicts: built.features.filter((f) => f.properties.flag === "dpw_conflict").length,
+      warnings: built.warnings.length,
+      comparison: merged.comparison,
+      manifest: data.manifest ? { generated_at: data.manifest.generated_at, tool: data.manifest.tool } : null,
+    };
+    log(
+      `DPW: ${dpwMeta.blocks} official blocks from sheets ${dpwMeta.sheets.join(", ")}, ` +
+        `replacing ${merged.replaced} DEM blocks; ${dpwMeta.conflicts} conflicts`
+    );
+    const c = merged.comparison;
+    if (c.blocks) {
+      log(
+        `DPW vs DEM (steepest span): mean |diff| ${c.mean_abs_diff} pts, median ${c.median_abs_diff}, ` +
+          `90th pct ${c.p90_abs_diff}, mean signed ${c.mean_signed_diff} (DEM minus official)`
+      );
+    }
+  }
+  features.forEach((f, i) => {
+    f.id = i;
+  });
   const stats = summarize(features);
 
   await mkdir(values.out, { recursive: true });
@@ -110,6 +163,7 @@ async function main() {
     stepM,
     synthetic: values.fixture,
     stats,
+    ...(dpwMeta ? { dpw: dpwMeta } : {}),
   };
   await writeFile(path.join(values.out, `${id}.meta.json`), JSON.stringify(meta, null, 2));
 
@@ -120,7 +174,8 @@ async function main() {
   );
   log("Steepest blocks (unflagged):");
   for (const s of stats.steepest) {
-    log(`  ${String(s.grade).padStart(6)}%  ${s.length_m} m  ${s.name}  (osm way ${s.osm})`);
+    const ref = s.source === "dpw" ? `official, CNN ${s.cnn}` : `osm way ${s.osm}`;
+    log(`  ${String(s.grade).padStart(6)}%  ${s.length_m} m  ${s.name}  (${ref})`);
   }
 
   if (values["no-pmtiles"]) return;
