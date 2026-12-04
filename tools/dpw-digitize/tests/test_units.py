@@ -119,3 +119,11 @@ def test_unsigned_two_decimal_numbers_over_40_are_widths():
     assert parse("31.52", "text") == ("grade", 31.52)
     assert parse("69.17", "text") == ("feet", 69.17)
     assert parse("68.75%", "text") == ("grade", 68.75)  # a % sign is taken at its word
+
+def test_reason_kind_groups_flag_reasons():
+    from dpw_digitize.report import reason_kind
+
+    assert reason_kind("printed 4.85% but elevations give 5.10%") == "printed #% but elevations give #%"
+    assert reason_kind("FILBERT ST block 31.52% vs computed 30.10%") == "<street> block #% vs computed #%"
+    assert reason_kind("FILBERT ST: printed and computed grades disagree") == "<street>: printed and computed grades disagree"
+    assert reason_kind("+12 ft from the terrain model (after a -11 ft datum offset)") == "# ft from the terrain model (after a # ft datum offset)"

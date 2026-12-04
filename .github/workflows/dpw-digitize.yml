@@ -62,6 +62,7 @@ jobs:
         with:
           enable-cache: true
           cache-dependency-glob: tools/dpw-digitize/uv.lock
+          save-cache: false  # plan saves the same cache at the same time
       - run: uv sync --locked
       - run: uv run pytest -q
 

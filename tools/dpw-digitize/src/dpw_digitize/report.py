@@ -22,6 +22,7 @@ from __future__ import annotations
 import csv
 import html
 import io
+import re
 from collections import Counter
 from pathlib import Path
 
@@ -104,6 +105,12 @@ def build(work: Work, sheet: str) -> dict:
         "blocks": len(check["blocks"]),
         "blocks_pass": sum(1 for b in check["blocks"] if b["status"] == "pass"),
     }
+    reasons = Counter()
+    for i in items:
+        if i["status"] == "flag":
+            for r in {reason_kind(r["text"]) for r in i.get("reasons", [])}:
+                reasons[r] += 1
+    out["check"]["flag_reasons"] = dict(reasons.most_common())
     out["unresolved"] = [
         {"id": i["id"], "kind": i["kind"], "status": i["status"], "value_read": i.get("read_value"),
          "node": i.get("node"), "segment": i.get("segment"), "station_ft": i.get("station_ft"),
@@ -112,6 +119,12 @@ def build(work: Work, sheet: str) -> dict:
         for i in items if i["status"] != "pass"
     ]
     return out
+
+
+def reason_kind(text: str) -> str:
+    """'printed 4.85% but elevations give 5.10%' -> 'printed #% but elevations give #%'."""
+    t = re.sub(r"^[A-Z0-9][A-Z0-9 .'-]*?(?= block |: )", "<street>", text)  # leading street names
+    return re.sub(r"[-+]?\d+(?:\.\d+)?", "#", t)
 
 
 def write(work: Work, sheet: str) -> dict:
@@ -138,7 +151,7 @@ def one_line(d: dict) -> str:
             f"{c['missing']} missing")
 
 
-def summary_markdown(reports: list[dict], title: str = "dpw-digitize run") -> str:
+def summary_markdown(reports: list[dict], title: str = "dpw-digitize run", top_reasons: int = 12) -> str:
     """A table for the Actions job summary and the PR comment."""
     rows = ["| Sheet | Georef | Circles | Candidates (text skipped) | Read: elev / grade / feet | Agree / one engine / disagree | Attached: nodes / grades / widths / breaks | Items: pass / flag / missing |",
             "|---|---|---|---|---|---|---|---|"]
@@ -167,7 +180,18 @@ def summary_markdown(reports: list[dict], title: str = "dpw-digitize run") -> st
         ]) + " |")
     engines = next((r["read"]["engines"] for r in reports if r.get("read")), [])
     eng = "; ".join(f"{e['name']} ({e.get('version', '?')}): {e.get('status')}" for e in engines) or "none ran"
-    return f"### {title}\n\n" + "\n".join(rows) + f"\n\nOCR engines: {eng}\n"
+    md = f"### {title}\n\n" + "\n".join(rows) + f"\n\nOCR engines: {eng}\n"
+    flagged = [d for d in reports if (d.get("check") or {}).get("flag_reasons")]
+    if flagged:
+        md += ("\n#### Most common flag reasons\n\nCount of flagged items giving each reason "
+               "(an item can give several).\n\n| Reason | " + " | ".join(d["sheet"] for d in flagged)
+               + " |\n|---|" + "---|" * len(flagged) + "\n")
+        total = Counter()
+        for d in flagged:
+            total.update(d["check"]["flag_reasons"])
+        for reason, _ in total.most_common(top_reasons):
+            md += f"| {reason} | " + " | ".join(str(d["check"]["flag_reasons"].get(reason, 0)) for d in flagged) + " |\n"
+    return md
 
 
 ANSWER_KEY_COLUMNS = ["sheet", "item_id", "kind", "node", "segment", "station_ft", "value_read",

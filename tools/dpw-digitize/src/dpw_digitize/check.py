@@ -172,7 +172,7 @@ def compute(work: Work, sheet: str, *, network: Network | None = None, terrain=N
     for it in items.values():
         if it["kind"] in ("node", "grade", "width", "break") and it["value"] is not None:
             if not it["decision"] and it.get("agree") is False:
-                flag(it["id"], "the two OCR modes disagree", 2)
+                flag(it["id"], "the two OCR engines disagree", 2)
 
     for it in items.values():
         if it["value"] is None:

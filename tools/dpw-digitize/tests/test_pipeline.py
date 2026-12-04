@@ -224,6 +224,7 @@ def test_report_answer_key_and_auto_export(tmp_path):
     assert (w.sheet_dir(SHEET) / "report.html").exists()
     md = report.summary_markdown([data])
     assert f"| {SHEET} | ok" in md
+    assert "Most common flag reasons" in md
 
     key = report.answer_key(w, SHEET)
     rows = list(csv.DictReader(key.open()))
