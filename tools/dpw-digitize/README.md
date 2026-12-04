@@ -74,7 +74,7 @@ Every value gets evidence codes from the checks that confirm it:
 
 | Code | Meaning |
 | --- | --- |
-| `grade` | a printed grade on a span this value bounds matches elevation change ÷ property-line length (±0.02) |
+| `grade` | a printed grade on a span this value bounds matches elevation change ÷ property-line length (±0.02 points plus 2% of the grade, the error in lengths taken from CNN geometry) |
 | `xsheet` | a neighbouring sheet reads the same intersection alike |
 | `dem` | the elevation is within 10 ft of the terrain model after the sheet's datum offset |
 | `width` | a printed width matches the right-of-way polygon (±1 ft) |

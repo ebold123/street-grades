@@ -2,6 +2,9 @@
 
 Checks:
   - printed grade vs elevation change / property-line length, within GRADE_TOL points
+    plus GRADE_REL of the grade (the length from CNN geometry and right-of-way polygons
+    differs from the drafted length by up to about 2%: on sheet 011's answer key, every
+    printed grade and elevation was right and the computed grades were off by up to 1.6%)
     (property-line length = centreline minus half of each cross street's right-of-way
     width, taken from DataSF's right-of-way polygons; printed widths fill in only
     where there is no polygon)
@@ -38,7 +41,9 @@ from .cnn import Network, load_network
 from .work import Work
 
 GRADE_TOL = 0.02
+GRADE_REL = 0.02  # fraction of the grade: the computed length's error
 LENGTH_TOL = 1.0
+LENGTH_REL = 0.02
 DEM_TOL_FT = 10.0
 STATION_TOL_FT = 5.0
 MEASURED_ERR_FT = 1.0
@@ -377,7 +382,7 @@ def _check_block(chain, network, items, elev, widths_by_seg, node_item, used, fl
             span["status"] = "missing"
         # A span that ends at a measured (not snapped) break carries the image's
         # position error, about MEASURED_ERR_FT; widen the tolerance by its effect.
-        tol = GRADE_TOL
+        tol = GRADE_TOL + (abs(computed) * GRADE_REL if computed is not None else 0)
         if computed is not None and length > 0 and ({round(s0, 1), round(s1, 1)} & measured_spans):
             tol += computed * MEASURED_ERR_FT / length
         span["tolerance"] = round(tol, 3)
@@ -416,7 +421,7 @@ def _check_block(chain, network, items, elev, widths_by_seg, node_item, used, fl
         if g and z_a != z_b:
             implied = 100 * abs(z_b - z_a) / float(g)
             block["implied_length_ft"] = round(implied, 2)
-            if abs(implied - profile.graded_length) > LENGTH_TOL:
+            if abs(implied - profile.graded_length) > LENGTH_TOL + LENGTH_REL * profile.graded_length:
                 for e in ends:
                     if e["item"]:
                         flag(e["item"], f"{chain.name}: grade implies {implied:.1f} ft, widths give "
