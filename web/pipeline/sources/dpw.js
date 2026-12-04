@@ -1,5 +1,7 @@
-// Official grades from SF Public Works' grade-map sheets, as digitized and reviewed
-// by tools/dpw-digitize into data/sf-dpw/ (nodes, breaks, grades, widths, sheets).
+// Official grades from SF Public Works' grade-map sheets, as digitized by
+// tools/dpw-digitize into data/sf-dpw/ (nodes, breaks, grades, widths, sheets).
+// Only values the digitizer accepted are in the CSVs; each row lists the checks that
+// confirmed it (evidence) and the reason when overrides.yaml set it (override).
 //
 // The city's grade is measured between property lines: each intersection is level at
 // its printed elevation, and a block's graded length is its centreline length minus
@@ -53,6 +55,7 @@ export function parseCsv(text) {
 }
 
 const num = (v) => (v === "" || v === undefined || v === null ? null : Number(v));
+const codes = (v) => (v ? String(v).split(";").filter(Boolean) : []);
 
 /** Read data/sf-dpw/. Returns { nodes, breaks, grades, widths, sheets, manifest }. */
 export async function loadDpw(dir) {
@@ -180,7 +183,7 @@ export function buildDpwFeatures({ network, dpw }) {
   for (const r of dpw.nodes) {
     const cnn = Number(r.cnn);
     if (!byNode.has(cnn)) byNode.set(cnn, []);
-    byNode.get(cnn).push({ z: Number(r.elev_ft), sheet: r.sheet });
+    byNode.get(cnn).push({ z: Number(r.elev_ft), sheet: r.sheet, evidence: codes(r.evidence), override: !!r.override });
   }
   const elevations = new Map();
   for (const [cnn, list] of byNode) {
@@ -190,7 +193,12 @@ export function buildDpwFeatures({ network, dpw }) {
     }
     const zs = list.map((e) => e.z);
     if (Math.max(...zs) - Math.min(...zs) > 0.05) warnings.push(`node ${cnn} differs between sheets: ${zs.join(", ")}`);
-    elevations.set(cnn, { z: median(zs), sheet: list[0].sheet });
+    elevations.set(cnn, {
+      z: median(zs),
+      sheet: list[0].sheet,
+      evidence: list.flatMap((e) => e.evidence),
+      override: list.some((e) => e.override),
+    });
   }
 
   const widthsBySeg = new Map();
@@ -217,7 +225,14 @@ export function buildDpwFeatures({ network, dpw }) {
   for (const r of dpw.grades) {
     const cnn = Number(r.cnn);
     if (!gradesBySeg.has(cnn)) gradesBySeg.set(cnn, []);
-    gradesBySeg.get(cnn).push({ span: Number(r.span), grade: num(r.grade_pct_printed), see: r.see_ref || null, sheet: r.sheet });
+    gradesBySeg.get(cnn).push({
+      span: Number(r.span),
+      grade: num(r.grade_pct_printed),
+      see: r.see_ref || null,
+      sheet: r.sheet,
+      evidence: codes(r.evidence),
+      override: !!r.override,
+    });
   }
 
   const features = [];
@@ -261,6 +276,8 @@ export function buildDpwFeatures({ network, dpw }) {
     // Printed grades: a segment's span k maps to the chain span holding its middle.
     const printed = new Map();
     const sees = [];
+    const evidence = new Set([...elevations.get(chain.start).evidence, ...elevations.get(chain.end).evidence]);
+    let overridden = elevations.get(chain.start).override || elevations.get(chain.end).override;
     for (const p of chain.parts) {
       const segBreaks = (breaksBySeg.get(p.seg.cnn) || []).map((b) => b.station);
       const cuts = [0, ...segBreaks, p.seg.lengthFt];
@@ -273,6 +290,8 @@ export function buildDpwFeatures({ network, dpw }) {
         const s = chainStation(chain, p.seg.cnn, mid) - ends[0].setback;
         const k = pts.findIndex((q, j) => j > 0 && s <= q.s);
         printed.set(k < 0 ? pts.length - 2 : k - 1, g.grade);
+        for (const c of g.evidence) evidence.add(c);
+        overridden = overridden || g.override;
       }
     }
 
@@ -321,8 +340,10 @@ export function buildDpwFeatures({ network, dpw }) {
       dpw_sheet: sheet,
       dpw_revised: info.revised || "",
       dpw_sheet_url: info.tif_url || SHEET_URL.replace("{sheet}", sheet),
+      dpw_evidence: [...evidence].sort().join(", "),
+      dpw_override: overridden,
     };
-    // A conflict means the reviewed values disagree with each other: drawn as unreliable.
+    // A conflict means the accepted values disagree with each other: drawn as unreliable.
     // A span with no printed grade still has a grade from its elevations: just noted.
     if (conflict) props.flag = "dpw_conflict";
     if (officials.length < spans.length) props.dpw_missing = true;

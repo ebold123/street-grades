@@ -3,17 +3,17 @@
     dpw-digitize run 011 090       mirror, then prep through check, for those sheets
     dpw-digitize report 011 090    per-sheet report.json/html and summary.md
     dpw-digitize answer-key 011    CSV to fill in by hand as the answer key
-    dpw-digitize export --auto     write data/sf-dpw/ from values that passed the check
+    dpw-digitize score 011         accuracy against tests/answer_keys/011.csv
+    dpw-digitize export            write data/sf-dpw/ from accepted values
     dpw-digitize status            what has run, per sheet
 
 In GitHub Actions (.github/workflows/dpw-digitize.yml) a plan job runs 'shared' and
 'plan', each shard runs 'run --tifs-only' and 'report', and a publish job merges the
-shards, re-runs 'check' across them and runs 'export --auto'.
+shards, re-runs 'check' across them, scores the answer keys and runs 'export'.
 """
 
 from __future__ import annotations
 
-import getpass
 import json
 from pathlib import Path
 from typing import Annotated, Optional
@@ -24,7 +24,8 @@ from . import attach, check, detect, georef, prep, read
 from . import report as report_step
 from . import export as export_step
 from . import mirror as mirror_step
-from . import review as review_step
+from . import overrides as ov_mod
+from . import score as score_step
 from .work import STEPS, Work, default_work_dir, log, run_sheets, sheet_slug
 
 app = typer.Typer(add_completion=False, no_args_is_help=True, help=__doc__)
@@ -102,7 +103,9 @@ def plan(sheets: Annotated[str, typer.Argument(help="Sheet numbers separated by 
 
 def _make(step: str):
     def command(sheets: Sheets = None, force: Force = False, work: WorkOpt = default_work_dir(), jobs: Jobs = None):
-        _step(step, _work(work), sheets, force, jobs)
+        results = _step(step, _work(work), sheets, force, jobs)
+        if any(msg.startswith("error") for msg in results.values()):
+            raise typer.Exit(1)
 
     command.__name__ = step
     command.__doc__ = STEP_HELP[step]
@@ -115,7 +118,7 @@ STEP_HELP = {
     "detect": "Find circles, boxes, labels and break ticks; save crops.",
     "read": "OCR every crop with RapidOCR and Tesseract.",
     "attach": "Tie readings to CNN nodes and segments.",
-    "check": "Check every value and build the review queue.",
+    "check": "Solve and check every value; accept those with independent evidence.",
 }
 
 
@@ -132,8 +135,10 @@ def run(sheets: Sheets = None, force: Force = False, work: WorkOpt = default_wor
     if not skip_mirror:
         mirror_step.mirror(w, force=False, sheets=sheets, tifs_only=tifs_only)
     targets = [sheet_slug(s) for s in sheets] if sheets else None
+    errors = []
     for step in STEPS[1:]:
         results = _step(step, w, targets, force, jobs)
+        errors += [f"{step} {s}" for s, msg in results.items() if msg.startswith("error")]
         failed = [s for s, msg in results.items() if msg.startswith("error") or msg.startswith("georef_failed")]
         if failed:
             log(f"{step}: {', '.join(failed)} stopped here; the rest go on")
@@ -141,6 +146,9 @@ def run(sheets: Sheets = None, force: Force = False, work: WorkOpt = default_wor
         if not targets:
             break
     typer.echo("Next: dpw-digitize report <sheets>")
+    if errors:
+        log(f"errors: {', '.join(errors)}")
+        raise typer.Exit(1)
 
 
 @app.command()
@@ -173,36 +181,59 @@ def answer_key(sheets: Sheets = None, work: WorkOpt = default_work_dir()):
 
 
 @app.command()
-def review(sheet: str, work: WorkOpt = default_work_dir(),
-           port: Annotated[int, typer.Option(help="Local port.")] = 8765,
-           reviewer: Annotated[str, typer.Option(help="Name saved with each decision.")] = getpass.getuser(),
-           no_browser: Annotated[bool, typer.Option("--no-browser")] = False):
-    """Review one sheet in a local page."""
-    review_step.serve(_work(work), sheet_slug(sheet), port=port, reviewer=reviewer, open_browser=not no_browser)
+def export(work: WorkOpt = default_work_dir(),
+           out: Annotated[Optional[Path], typer.Option(help="Output folder (default: data/sf-dpw at the repo root).")] = None):
+    """Write the CSVs, MANIFEST.json and the CNN snapshot from every checked sheet's accepted values."""
+    w = _work(work)
+    export_step.export(w, out, scores=score_step.score_all(w))
 
 
 @app.command()
-def export(work: WorkOpt = default_work_dir(),
-           out: Annotated[Optional[Path], typer.Option(help="Output folder (default: data/sf-dpw at the repo root).")] = None,
-           auto: Annotated[bool, typer.Option("--auto", help="Every checked sheet, values that passed the check.")] = False):
-    """Write the curated CSVs and MANIFEST.json (fully reviewed sheets, or with --auto every checked sheet)."""
-    export_step.export(_work(work), out, auto=auto)
+def score(sheets: Sheets = None, work: WorkOpt = default_work_dir(),
+          markdown: Annotated[Optional[Path], typer.Option(help="Append a markdown table to this file.")] = None,
+          strict: Annotated[bool, typer.Option("--strict", help="Fail if a wrong value is accepted or recall falls "
+                                                               "below tests/answer_keys/thresholds.json.")] = False):
+    """Compare accepted values with the answer keys in tests/answer_keys/."""
+    w = _work(work)
+    results = score_step.score_all(w, [sheet_slug(s) for s in sheets] if sheets else None)
+    if not results:
+        typer.echo("score: no answer keys for the checked sheets")
+    for s, r in results.items():
+        typer.echo(f"score   {s}: {score_step.one_line(r)}")
+    if markdown and results:
+        with markdown.open("a") as f:
+            f.write(score_step.markdown(results))
+    problems = score_step.problems(results)
+    for p in problems:
+        typer.echo(f"score: {p}", err=True)
+    if strict and problems:
+        raise typer.Exit(1)
+
+
+@app.command("check-overrides")
+def check_overrides():
+    """Parse overrides.yaml and list its entries (fails on a malformed entry)."""
+    entries = ov_mod.load()
+    typer.echo(f"{len(entries)} overrides in {ov_mod.default_path()}")
+    for o in entries:
+        typer.echo(f"  {o.label}: {o.reason}")
 
 
 @app.command()
 def status(work: WorkOpt = default_work_dir()):
-    """Show which steps have run for each sheet, and review progress."""
+    """Show which steps have run for each sheet, and the check's counts."""
     w = _work(work)
     sheets = sorted(set(w.sheets_with("prep")) | {p.name.replace("_gm.tif", "") for p in w.tif_dir.glob("*_gm.tif")})
-    typer.echo(f"{'sheet':8}" + "".join(f"{s:8}" for s in STEPS[1:]) + "review")
+    typer.echo(f"{'sheet':8}" + "".join(f"{s:8}" for s in STEPS[1:]) + "result")
     for s in sheets:
         cells = "".join(f"{('yes' if w.has_step(s, st) else '-'):8}" for st in STEPS[1:])
         rv = ""
         if w.has_step(s, "georef") and w.read_step(s, "georef")["status"] != "ok":
             rv = "georef_failed"
         elif w.has_step(s, "check"):
-            st = review_step.stats(w, s)
-            rv = "complete" if st["complete"] else f"{st['decided']} decided"
+            items = w.read_step(s, "check")["items"]
+            counts = {k: sum(1 for i in items if i["status"] == k) for k in ("pass", "flag", "missing")}
+            rv = f"{counts['pass']} accepted, {counts['flag']} unresolved, {counts['missing']} missing"
         typer.echo(f"{s:8}{cells}{rv}")
 
 

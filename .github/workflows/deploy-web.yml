@@ -67,10 +67,38 @@ jobs:
           path: web/.cache
           key: street-data-${{ env.REGIONS }}-${{ steps.month.outputs.value }}-${{ hashFiles('web/pipeline/regions.js') }}
 
+      # Official SF Public Works grades: the release named by the DPW_DATA_TAG repository
+      # variable, or the newest dpw-* release (made by the DPW digitize workflow). With
+      # none, SF uses DEM estimates only. Roll back by setting DPW_DATA_TAG.
+      - name: Fetch official SF grades
+        id: dpw
+        env:
+          GH_TOKEN: ${{ github.token }}
+          DPW_DATA_TAG: ${{ vars.DPW_DATA_TAG }}
+        run: |
+          tag="$DPW_DATA_TAG"
+          if [ -z "$tag" ]; then
+            tag=$(gh release list --repo "$GITHUB_REPOSITORY" --limit 100 --json tagName \
+              --jq '[.[] | select(.tagName | startswith("dpw-"))][0].tagName // ""')
+          fi
+          if [ -n "$tag" ]; then
+            gh release download "$tag" --repo "$GITHUB_REPOSITORY" --dir ../data/sf-dpw --clobber
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+            echo "::notice title=Official SF grades::using release $tag"
+          else
+            echo "::notice title=Official SF grades::no dpw-* release yet; SF uses DEM estimates only"
+          fi
+
       - name: Build street grade data
+        env:
+          DPW_TAG: ${{ steps.dpw.outputs.tag }}
         run: |
           for region in $REGIONS; do
-            npm run data -- "$region"
+            if [ "$region" = sf ] && [ -n "$DPW_TAG" ]; then
+              npm run data -- sf --dpw ../data/sf-dpw --cnn ../data/sf-dpw/cnn_streets.geojson
+            else
+              npm run data -- "$region"
+            fi
           done
 
       - name: Check the data before publishing it

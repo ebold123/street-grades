@@ -53,14 +53,25 @@ function filbertData({ printedSteep = "31.52" } = {}) {
   return {
     network,
     dpw: {
-      nodes: csv(["cnn,elev_ft,sheet,px_box,confidence,reviewed_by,reviewed_at", `${LEAVENWORTH},205,011,,1,,`, `${HYDE},280,011,,1,,`]),
-      breaks: csv(["cnn,station_ft,from_node_cnn,elev_ft,kind,sheet,px_box", `5510002,${crestOnSecond},${MID},270,crest,011,`]),
-      grades: csv([
-        "cnn,span,grade_pct_printed,see_ref,sheet,px_box",
-        `5510002,0,${printedSteep},,011,`,
-        "5510002,1,4.85,,011,",
+      nodes: csv([
+        "cnn,elev_ft,sheet,px_box,confidence,evidence,override",
+        `${LEAVENWORTH},205,011,,1,grade;dem,`,
+        `${HYDE},280,011,,1,grade;xsheet,`,
       ]),
-      widths: csv(["cnn,row_width_ft,kind,sheet,px_box", "9001,68.75,printed,011,", "9003,68.75,printed,011,"]),
+      breaks: csv([
+        "cnn,station_ft,from_node_cnn,elev_ft,kind,sheet,px_box,confidence,evidence,override",
+        `5510002,${crestOnSecond},${MID},270,crest,011,,1,grade,`,
+      ]),
+      grades: csv([
+        "cnn,span,grade_pct_printed,see_ref,sheet,px_box,grade_pct_computed,graded_length_ft,confidence,evidence,override",
+        `5510002,0,${printedSteep},,011,,31.52,412.5,1,grade;ocr2,`,
+        "5510002,1,4.85,,011,,4.85,412.5,1,grade,decimal point lost",
+      ]),
+      widths: csv([
+        "cnn,row_width_ft,kind,sheet,px_box,printed_width_ft,row_polygon_id,confidence,evidence,override",
+        "9001,68.75,row_polygon,011,,68.75,p1,,width,",
+        "9003,68.75,row_polygon,011,,,p3,,,",
+      ]),
       sheets: csv([
         "sheet,tif_url,last_modified,revised,transform,fit_rms_ft",
         '011,https://bsm.sfdpw.org/subdmap/subd/Key_Maps/011_gm.tif,,Aug 1983,"[[0.25, 0, 1], [0, -0.25, 2]]",0.8',
@@ -152,4 +163,14 @@ test("mergeFeatures replaces the DEM block on the same street and keeps the rest
   assert.ok(Math.abs(merged.grade_dem - 25) < 0.5, `DEM estimate ${merged.grade_dem}`);
   assert.equal(comparison.blocks, 1);
   assert.ok(comparison.mean_abs_diff > 5, "a smooth DEM misses the crest");
+});
+
+
+test("official blocks carry the evidence behind them and whether an override set a value", () => {
+  const { network, dpw } = filbertData();
+  const { features } = buildDpwFeatures({ network, dpw });
+  assert.equal(features.length, 1);
+  const p = features[0].properties;
+  assert.equal(p.dpw_evidence, "dem, grade, ocr2, xsheet");
+  assert.equal(p.dpw_override, true);
 });

@@ -1,7 +1,7 @@
 """Terrain elevations for the DEM check: Terrarium tiles from AWS Open Data, cached.
 
 Only a coarse tripwire: a sheet elevation far from the terrain model after removing
-the sheet's median offset (the datum difference) gets a second look in review.
+the sheet's median offset (the datum difference) is flagged.
 """
 
 from __future__ import annotations

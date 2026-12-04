@@ -7,9 +7,10 @@ name: DPW digitize
 #   - Pull requests that touch the tool: run sheets 011 and 090, post the summary as a
 #     PR comment, publish nothing.
 #
-# Jobs: plan (index + CNN snapshot once, split the sheets into shards) -> digitize
-# (one job per shard, in parallel) -> publish (merge the shards, re-run the check
-# across them, export, summarize, and release when asked).
+# Jobs: plan (index, CNN snapshot and right-of-way widths once; split the sheets into
+# shards) -> digitize (one job per shard, in parallel) -> publish (merge the shards,
+# re-run the solver and check across them, score the answer keys, export, summarize,
+# and release when asked). An unused entry in overrides.yaml fails the run.
 #
 # Nothing is committed to the repo. Working files (crops, reports, answer keys) are
 # uploaded as workflow artifacts and kept for 90 days.
@@ -78,7 +79,9 @@ jobs:
           enable-cache: true
           cache-dependency-glob: tools/dpw-digitize/uv.lock
       - run: uv sync --locked
-      - name: Fetch the sheet index and a CNN snapshot for every shard to share
+      - name: Check overrides.yaml
+        run: uv run dpw-digitize check-overrides
+      - name: Fetch the sheet index, a CNN snapshot and right-of-way widths for every shard to share
         run: uv run dpw-digitize shared
       - name: Split the sheets into shards
         id: plan
@@ -92,6 +95,7 @@ jobs:
           path: |
             ${{ env.DPW_WORK }}/index
             ${{ env.DPW_WORK }}/cnn
+            ${{ env.DPW_WORK }}/row
           retention-days: 90
 
   digitize:
@@ -125,7 +129,7 @@ jobs:
             ${{ env.DPW_WORK }}/dem-cache
           key: dpw-work-${{ matrix.shard.id }}-${{ github.run_id }}
           restore-keys: dpw-work-${{ matrix.shard.id }}-
-      - name: Mirror, prep, georef, detect, read, attach, check
+      - name: Mirror, prep, georef, detect, read, attach, solve and check
         run: uv run dpw-digitize run ${{ matrix.shard.sheets }} --tifs-only
       - name: Report
         if: always()
@@ -166,17 +170,21 @@ jobs:
           pattern: sheets-*
           merge-multiple: true
           path: ${{ env.DPW_WORK }}/sheets
-      - name: Re-run the check across every shard (shared nodes on neighbouring sheets)
+      - name: Re-run the solver and check across every shard (shared nodes on neighbouring sheets)
+        id: check
         run: uv run dpw-digitize check --force
-      - name: Report
+      - name: Report and score against the answer keys
+        if: always()
         run: |
           uv run dpw-digitize report --title "DPW digitize: $SHEETS" --summary "$RUNNER_TEMP/summary.md"
+          uv run dpw-digitize score --strict --markdown "$RUNNER_TEMP/summary.md"
           echo "" >> "$RUNNER_TEMP/summary.md"
           echo "Run: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }} (reports, crops and answer keys are in its artifacts)" >> "$RUNNER_TEMP/summary.md"
           cat "$RUNNER_TEMP/summary.md" >> "$GITHUB_STEP_SUMMARY"
-      - name: Export (values that passed the check)
-        run: uv run dpw-digitize export --auto --out "$RUNNER_TEMP/release"
+      - name: Export the accepted values
+        run: uv run dpw-digitize export --out "$RUNNER_TEMP/release"
       - uses: actions/upload-artifact@v7
+        if: always()
         with:
           name: dpw-run
           path: |
@@ -187,7 +195,7 @@ jobs:
             ${{ env.DPW_WORK }}/sheets/*/answer_key.csv
           retention-days: 90
       - name: Comment on the pull request
-        if: github.event_name == 'pull_request'
+        if: always() && github.event_name == 'pull_request'
         env:
           GH_TOKEN: ${{ github.token }}
         run: gh pr comment "${{ github.event.pull_request.number }}" --repo "${{ github.repository }}" --body-file "$RUNNER_TEMP/summary.md"

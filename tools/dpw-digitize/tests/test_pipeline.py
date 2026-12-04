@@ -1,15 +1,12 @@
-"""End to end on synthetic sheets: prep, georef, detect, (fake) read, attach, check, review, export."""
+"""End to end on synthetic sheets: prep, georef, detect, (fake) read, attach, solve/check, export."""
 
 import csv
-import json
-import threading
-import urllib.request
 from pathlib import Path
 
 import numpy as np
 import pytest
 
-from dpw_digitize import attach, check, detect, export, georef, prep, read, review
+from dpw_digitize import attach, check, detect, export, georef, prep, read
 from dpw_digitize.cnn import load_network
 from dpw_digitize.read import FakeEngine
 
@@ -18,7 +15,17 @@ import synth
 SHEET = "901"
 
 
-def run_until_check(tmp: Path, rotation: int = 0, table_edit=None):
+@pytest.fixture(autouse=True)
+def no_repo_overrides(tmp_path, monkeypatch):
+    """Point overrides at an empty file in the test folder, not the repo's."""
+    path = tmp_path / "overrides.yaml"
+    path.write_text("{}\n")
+    monkeypatch.setenv("DPW_OVERRIDES", str(path))
+    return path
+
+
+def run_until_check(tmp: Path, rotation: int = 0, table_edit=None, second_edit=None, run_check=True):
+    """table_edit changes what both engines read; second_edit only the second engine."""
     s = synth.build(tmp, sheet=SHEET, rotation=rotation)
     w = s.work
     prep.run(w, SHEET)
@@ -28,10 +35,26 @@ def run_until_check(tmp: Path, rotation: int = 0, table_edit=None):
     table = synth.fake_table(w, SHEET, s.truth)
     if table_edit:
         table_edit(table)
-    read.run(w, SHEET, engines=[FakeEngine(table, "fake-a"), FakeEngine(table, "fake-b")])
+    second = dict(table)
+    if second_edit:
+        second_edit(second)
+    read.run(w, SHEET, engines=[FakeEngine(table, "fake-a", conf=0.99), FakeEngine(second, "fake-b", conf=0.9)])
     attach.run(w, SHEET)
-    check.run(w, SHEET, dem=False)
+    if run_check:
+        check.run(w, SHEET, dem=False)
     return s, w
+
+
+def misread_155(table):
+    for cid, (text, rot) in table.items():
+        if text == "155":  # node (1, 1)
+            table[cid] = ("185", rot)
+
+
+def fix_155(table):
+    for cid, (text, rot) in table.items():
+        if text == "185":
+            table[cid] = ("155", rot)
 
 
 @pytest.mark.parametrize("rotation", [0, 90])
@@ -48,92 +71,107 @@ def test_georef_recovers_the_drawing_transform(tmp_path, rotation):
     assert np.abs(want - got).max() < 1.5  # feet
 
 
-def test_every_value_passes_on_a_clean_sheet(tmp_path):
+def test_every_value_is_accepted_on_a_clean_sheet(tmp_path):
     s, w = run_until_check(tmp_path)
     result = w.read_step(SHEET, "check")
     statuses = {it["id"]: it["status"] for it in result["items"]}
-    assert statuses.pop("title") == "missing"
     assert set(statuses.values()) == {"pass"}, [i for i in result["items"] if i["status"] != "pass"]
     nodes = [i for i in result["items"] if i["kind"] == "node"]
     assert len(nodes) == 16
+    assert all("grade" in n["evidence"] and "ocr2" in n["evidence"] for n in nodes)
     # The crest became a break, and the block across the split segment was checked.
     crest = [b for b in result["blocks"] if b["name"] == "CHARLIE ST" and len(b["spans"]) == 2]
     assert crest and crest[0]["status"] == "pass"
     split = [b for b in result["blocks"] if len(b["segments"]) == 2]
     assert split and split[0]["status"] == "pass"
+    assert result["solver"]["changed"] == 0
 
 
-def test_a_misread_elevation_is_flagged_then_fixed_in_review(tmp_path):
-    def misread(table):
-        for cid, (text, rot) in table.items():
-            if text == "155":  # node (1, 1)
-                table[cid] = ("185", rot)
-
-    s, w = run_until_check(tmp_path, table_edit=misread)
+def test_a_misread_both_engines_agree_on_stays_unresolved(tmp_path):
+    s, w = run_until_check(tmp_path, table_edit=misread_155)
     result = w.read_step(SHEET, "check")
     bad = [i for i in result["items"] if i["kind"] == "node" and i["value"] == 185.0]
     assert bad and bad[0]["status"] == "flag"
+    assert "ocr2" in bad[0]["evidence"] and "grade" not in bad[0]["evidence"]
     grades_flagged = [i for i in result["items"] if i["kind"] == "grade" and i["status"] == "flag"]
     assert len(grades_flagged) >= 3  # every block touching the node disagrees
 
-    state = review.State(w, SHEET, "tester")
-    state.decide({"id": bad[0]["id"], "action": "correct", "value": 155, "ms": 4000})
-    after = {i["id"]: i for i in state.result["items"]}
-    assert after[bad[0]["id"]]["status"] == "pass"
-    assert all(after[i["id"]]["status"] == "pass" for i in grades_flagged)
-    st = review.stats(w, SHEET)
-    assert st["corrections"] == 1 and st["corrections_on_passed"] == 0
+
+def test_the_solver_picks_the_second_engines_reading(tmp_path):
+    s, w = run_until_check(tmp_path, table_edit=misread_155, second_edit=fix_155)
+    result = w.read_step(SHEET, "check")
+    node = next(i for i in result["items"] if i["kind"] == "node" and i["read_value"] == 185.0)
+    assert node["value"] == 155.0 and node["solver"] is True
+    assert node["status"] == "pass" and "grade" in node["evidence"]
+    assert result["solver"]["changed"] == 1
+    assert {i["status"] for i in result["items"]} == {"pass"}
 
 
-def test_review_server_export_and_dataset(tmp_path):
+def test_an_override_fixes_a_misread(tmp_path, no_repo_overrides):
+    s, w = run_until_check(tmp_path, table_edit=misread_155, run_check=False)
+    node = synth.node_id(1, 1)
+    no_repo_overrides.write_text(f'"{SHEET}":\n  - node: {node}\n    elev_ft: 155\n    reason: test misread\n')
+    msg = check.run(w, SHEET, dem=False)
+    assert "solver changed 0" in msg
+    result = w.read_step(SHEET, "check")
+    it = next(i for i in result["items"] if i["kind"] == "node" and i["node"] == node)
+    assert it["value"] == 155.0 and it["override"] == "test misread" and it["evidence"] == ["override"]
+    assert {i["status"] for i in result["items"]} == {"pass"}
+    assert len(result["overrides_applied"]) == 1 and result["overrides_unused"] == []
+
+
+def test_an_unused_override_fails_the_check(tmp_path, no_repo_overrides):
+    s, w = run_until_check(tmp_path, run_check=False)
+    no_repo_overrides.write_text(f'"{SHEET}":\n  - node: 1\n    elev_ft: 155\n    reason: stale\n')
+    with pytest.raises(check.UnusedOverrides):
+        check.run(w, SHEET, dem=False)
+    assert w.read_step(SHEET, "check")["overrides_unused"][0]["node"] == 1
+
+
+def test_right_of_way_widths_replace_printed_ones(tmp_path):
+    s, w = run_until_check(tmp_path, run_check=False)
+    from dpw_digitize.cnn import load_network
+    from dpw_digitize.work import write_json
+
+    net = load_network(w.cnn_dir / "streets.geojson")
+    widths = {}
+    for seg in net.segments.values():
+        name = seg.name
+        width = synth.WIDTH_NS.get(name, synth.WIDTH_EW)
+        widths[str(seg.cnn)] = {"width_ft": width, "polygon_id": f"p{seg.cnn}", "aspect": 4.0}
+    write_json(w.root / "row" / "widths.json", widths)
+    check.run(w, SHEET, dem=False)
+    result = w.read_step(SHEET, "check")
+    assert {e["source"] for b in result["blocks"] for e in b["ends"]} == {"row_polygon"}
+    printed = [i for i in result["items"] if i["kind"] == "width"]
+    assert printed and all("width" in i["evidence"] for i in printed)
+    assert {i["status"] for i in result["items"]} == {"pass"}
+    out = tmp_path / "out"
+    export.export(w, out)
+    rows = list(csv.DictReader(open(out / "widths.csv")))
+    assert {r["kind"] for r in rows} == {"row_polygon"}
+    assert any(r["printed_width_ft"] and r["evidence"] == "width" for r in rows)
+
+
+def test_export_writes_accepted_values_with_evidence(tmp_path):
     s, w = run_until_check(tmp_path)
-    state = review.State(w, SHEET, "tester")
-    server = review.ThreadingHTTPServer(("127.0.0.1", 0), review.make_handler(state))
-    port = server.server_address[1]
-    threading.Thread(target=server.serve_forever, daemon=True).start()
-    base = f"http://127.0.0.1:{port}"
-
-    def post(path, body):
-        req = urllib.request.Request(base + path, data=json.dumps(body).encode(),
-                                     headers={"Content-Type": "application/json"})
-        return json.loads(urllib.request.urlopen(req).read())
-
-    try:
-        page = urllib.request.urlopen(base + "/").read().decode()
-        assert "dpw-digitize review" in page
-        payload = json.loads(urllib.request.urlopen(base + "/api/state").read())
-        assert payload["queue"][0]["id"] == "title"
-        assert payload["bulk_allowed"] is False  # sheet 901 before 011 and 090 are reviewed
-        crop = payload["queue"][1]["crop"]
-        assert urllib.request.urlopen(f"{base}/file?p={crop}").read()[:4] == b"\x89PNG"
-        payload = post("/api/decide", {"id": "title", "action": "correct", "value": "Aug 1983", "ms": 3000})
-        for it in payload["queue"]:
-            if not it["decision"]:
-                payload = post("/api/decide", {"id": it["id"], "action": "accept", "ms": 1500})
-        assert payload["stats"]["complete"] is True
-        assert payload["stats"]["minutes"] > 0
-    finally:
-        server.shutdown()
-
     out = tmp_path / "out"
     manifest = export.export(w, out)
     assert manifest["counts"]["nodes.csv"] == 16
-    assert manifest["sheets"][SHEET]["review"]["complete"] is True
+    assert manifest["sheets"][SHEET]["accepted"] == manifest["totals"]["accepted"]
+    assert manifest["inputs"]["overrides"]["entries"] == 0
     rows = {name: list(csv.DictReader(open(out / name))) for name in export.FILES}
+    assert all("grade" in r["evidence"].split(";") for r in rows["nodes.csv"])
     assert len(rows["breaks.csv"]) == 1 and rows["breaks.csv"][0]["kind"] == "crest"
     assert float(rows["breaks.csv"][0]["elev_ft"]) == synth.CREST["elev"]
-    assert rows["sheets.csv"][0]["revised"] == "Aug 1983"
-    # Two printed grades on the crest block's segment, numbered by span.
     crest_seg = rows["breaks.csv"][0]["cnn"]
     spans = sorted(r["span"] for r in rows["grades.csv"] if r["cnn"] == crest_seg)
-    assert spans == ["0", "1"]
+    assert spans == ["0", "1"]  # two printed grades on the crest block's segment
+    g = rows["grades.csv"][0]
+    assert abs(float(g["grade_pct_printed"]) - float(g["grade_pct_computed"])) <= check.GRADE_TOL
     assert {r["kind"] for r in rows["widths.csv"]} == {"printed"}
-
-
-def test_bulk_accept_rule(tmp_path):
-    s, w = run_until_check(tmp_path)
-    assert review.bulk_allowed(w, "011")[0] is False
-    assert "not fully reviewed" in review.bulk_allowed(w, SHEET)[1]
+    assert rows["sheets.csv"][0]["georef_method"] == "circles"
+    assert (out / "cnn_streets.geojson").exists()
 
 
 def test_unread_circle_becomes_a_missing_node_item(tmp_path):
@@ -206,36 +244,39 @@ def test_read_stops_when_the_primary_engine_fails(tmp_path):
         read.run(w, SHEET, engines=[FailingEngine(), FakeEngine({}, "fake-tesseract")])
 
 
-def test_report_answer_key_and_auto_export(tmp_path):
-    from dpw_digitize import report
+def test_report_answer_key_and_score(tmp_path, monkeypatch):
+    from dpw_digitize import report, score
 
-    def misread(table):
-        cid = next(k for k, v in table.items() if k.startswith("c"))
-        table[cid] = "999"
-
-    s, w = run_until_check(tmp_path, table_edit=misread)
+    s, w = run_until_check(tmp_path, table_edit=misread_155)
     data = report.write(w, SHEET)
     assert data["stopped_at"] is None
     assert data["georef"]["status"] == "ok"
     assert data["detect"]["found"]["circle"] >= 16
     assert data["attach"]["nodes"] == 16
     assert data["check"]["flag"] >= 1 and data["check"]["pass"] > 0
-    assert any(u["value_read"] == 999.0 for u in data["unresolved"])
+    assert data["check"]["width_sources"].get("printed")
+    assert any(u["value_read"] == 185.0 for u in data["unresolved"])
     assert (w.sheet_dir(SHEET) / "report.html").exists()
     md = report.summary_markdown([data])
     assert f"| {SHEET} | ok" in md
-    assert "Most common flag reasons" in md
+    assert "Most common flag reasons" in md and "Evidence behind accepted values" in md
 
     key = report.answer_key(w, SHEET)
     rows = list(csv.DictReader(key.open()))
     assert {r["correct_value"] for r in rows} == {""}
-    assert any(r["value_read"] == "999.0" and r["status"] == "flag" for r in rows)
+    assert any(r["value_read"] == "185.0" and r["status"] == "flag" for r in rows)
 
-    out = tmp_path / "out"
-    manifest = export.export(w, out, auto=True)
-    assert manifest["mode"].startswith("auto")
-    nodes = list(csv.DictReader((out / "nodes.csv").open()))
-    assert nodes and all(n["reviewed_by"] == "auto-check" for n in nodes)
-    assert "999.0" not in {n["elev_ft"] for n in nodes}  # the flagged misread is left out
-    # Without --auto, an unreviewed sheet is not exported at all.
-    assert export.export(w, tmp_path / "out2")["not_exported"] == [SHEET]
+    # Fill it in: everything "ok" except the misread, which is really 155.
+    for r in rows:
+        r["correct_value"] = "155" if r["value_read"] == "185.0" else "ok"
+    keys = tmp_path / "keys"
+    keys.mkdir()
+    with (keys / f"{SHEET}.csv").open("w") as f:
+        writer = csv.DictWriter(f, fieldnames=list(rows[0]))
+        writer.writeheader()
+        writer.writerows(rows)
+    monkeypatch.setattr(score, "keys_dir", lambda: keys)
+    result = score.score_all(w)[SHEET]
+    assert result["accepted_wrong"] == 0
+    assert result["unresolved"] >= 1  # the misread node, and the grades it spoiled
+    assert result["accepted_correct"] > 0 and result["precision"] == 1.0

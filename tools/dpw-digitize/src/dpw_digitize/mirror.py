@@ -4,6 +4,7 @@ Sources:
   - Sheet index: SF Public Works KeyMap MapServer, layer 0 ("keymapindex").
   - Sheets: https://bsm.sfdpw.org/subdmap/subd/Key_Maps/NNN_gm.tif
   - CNN: DataSF "Streets - Active and Retired" (3psu-pn9h), public domain (PDDL).
+  - Right-of-way widths: DataSF "Right of Way Polygons" (h8n7-e4ns, PDDL); see rowpoly.
 
 TIFFs are fetched at about one request per second. Existing files are kept unless
 force is set. Nothing here is uploaded anywhere.
@@ -11,11 +12,13 @@ force is set. Nothing here is uploaded anywhere.
 
 from __future__ import annotations
 
+import hashlib
 import time
 from urllib.parse import quote
 
 import httpx
 
+from . import rowpoly
 from .cnn import check_fields
 from .work import Work, log, now_iso, read_json, sheet_slug, write_json
 
@@ -53,6 +56,7 @@ def fetch_index(work: Work, http: httpx.Client) -> list[str]:
             raise RuntimeError(f"keymap index returned no features: {str(data)[:300]}")
         write_json(work.index_dir / f"keymap_{srid}.geojson", data)
         names = sorted({str(f["properties"][SHEET_FIELD]).strip() for f in feats})
+    write_json(work.index_dir / "snapshot.json", {"source": INDEX_URL, "date": now_iso(), "sheets": len(names)})
     log(f"index: {len(names)} sheets")
     return names
 
@@ -84,7 +88,8 @@ def fetch_cnn(work: Work, http: httpx.Client) -> dict:
     if problems:
         raise RuntimeError("CNN snapshot unusable: " + "; ".join(problems))
     write_json(work.cnn_dir / "streets.geojson", data)
-    meta = {"source": str(resp.url), "date": now_iso(), "features": len(data["features"])}
+    meta = {"source": str(resp.url), "dataset": "3psu-pn9h", "date": now_iso(), "features": len(data["features"]),
+            "sha256": hashlib.sha256(resp.content).hexdigest()}
     write_json(work.cnn_dir / "snapshot.json", meta)
     log(f"cnn: {meta['features']} segments")
     return meta
@@ -97,11 +102,13 @@ def index_names(work: Work) -> list[str]:
 
 
 def shared(work: Work, *, force: bool = False) -> list[str]:
-    """Fetch the index and the CNN snapshot once, for every shard of a run to share."""
+    """Fetch the index, the CNN snapshot and the right-of-way widths once, for every shard to share."""
     with client() as http:
         names = fetch_index(work, http)
         if force or not (work.cnn_dir / "streets.geojson").exists():
             fetch_cnn(work, http)
+        if force or not (work.root / "row" / "widths.json").exists():
+            rowpoly.fetch(work, http)
     return names
 
 
@@ -121,6 +128,8 @@ def mirror(work: Work, *, force: bool = False, sheets: list[str] | None = None, 
             names = fetch_index(work, http)
             if force or not (work.cnn_dir / "streets.geojson").exists():
                 fetch_cnn(work, http)
+            if force or not (work.root / "row" / "widths.json").exists():
+                rowpoly.fetch(work, http)
         wanted = [sheet_slug(s) for s in sheets] if sheets else names
         by_slug = {sheet_slug(n): n for n in names}
         for i, slug in enumerate(wanted):

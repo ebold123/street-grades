@@ -127,3 +127,39 @@ def test_reason_kind_groups_flag_reasons():
     assert reason_kind("FILBERT ST block 31.52% vs computed 30.10%") == "<street> block #% vs computed #%"
     assert reason_kind("FILBERT ST: printed and computed grades disagree") == "<street>: printed and computed grades disagree"
     assert reason_kind("+12 ft from the terrain model (after a -11 ft datum offset)") == "# ft from the terrain model (after a # ft datum offset)"
+
+
+def test_right_of_way_width_from_polygon():
+    from dpw_digitize.rowpoly import width_from_polygon
+
+    # A 400 x 68.75 ft rectangle.
+    w, aspect = width_from_polygon(400 * 68.75, 2 * (400 + 68.75))
+    assert w == pytest.approx(68.75, abs=0.01) and aspect > 5
+    # Real polygons from DataSF: an 82.5 ft street, and a nearly square one (skipped).
+    assert width_from_polygon(13217.2995945, 485.42070171)[0] == pytest.approx(82.5, abs=0.5)
+    assert width_from_polygon(4588.56532364, 270.981736284)[0] is None
+
+
+def test_overrides_parse_and_match():
+    from dpw_digitize import overrides as ov
+
+    entries = ov.parse({"11": [
+        {"node": 5, "elev_ft": 233, "reason": "misread"},
+        {"segment": 7, "grade_pct": 31.52, "near_station_ft": 150, "reason": "decimal lost"},
+        {"segment": 7, "drop": True, "reason": "revised"},
+        {"control_points": [{"px": [1, 2], "cnn": 5}, {"px": [3, 4], "cnn": 6}, {"px": [5, 6], "cnn": 8}],
+         "reason": "few circles"},
+    ]})
+    assert [e.kind for e in entries] == ["node", "grade", "drop", "control_points"]
+    assert entries[0].sheet == "011"
+    assert ov.matches(entries[0], {"kind": "node", "node": 5})
+    assert not ov.matches(entries[0], {"kind": "node", "node": 6})
+    assert ov.matches(entries[1], {"kind": "grade", "segment": 7, "station_ft": 170})
+    assert not ov.matches(entries[1], {"kind": "grade", "segment": 7, "station_ft": 300})
+    assert ov.matches(entries[2], {"kind": "width", "segment": 7, "station_ft": 10})
+    assert ov.control_points(entries, "011")[0]["cnn"] == 5
+    for bad in ({"node": 5, "elev_ft": 1},  # no reason
+                {"segment": 7, "elev_ft": 1, "reason": "x"},  # elev_ft needs a node
+                {"node": 5, "elev_ft": 1, "grade_pct": 2, "reason": "x"}):  # two values
+        with pytest.raises(ov.OverrideError):
+            ov.parse({"011": [bad]})
