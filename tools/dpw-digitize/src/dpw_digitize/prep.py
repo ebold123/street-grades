@@ -14,8 +14,8 @@ PREVIEW_FACTOR = 8
 def find_title_block(ink: np.ndarray, frame: Frame) -> list[int] | None:
     """Find a ruled box inside the top or bottom band of the frame (revision table).
 
-    Returns [x0, y0, x1, y1] or None. A wrong pick is harmless: review shows the
-    crop and the reviewer types the revision date.
+    Returns [x0, y0, x1, y1] or None. A wrong pick is harmless: nothing
+    downstream depends on it yet.
     """
     fw, fh = frame.x1 - frame.x0, frame.y1 - frame.y0
     bands = [
@@ -56,7 +56,7 @@ def run(work: Work, sheet: str) -> str:
     save_png(out / "preview.png", preview(clean, PREVIEW_FACTOR))
     if title:
         save_png(out / "title.png", to_paper(crop(clean, tuple(title), pad=20)))
-    else:  # no ruled box found: keep the four frame corners for the reviewer
+    else:  # no ruled box found: keep the four frame corners
         fw, fh = frame.x1 - frame.x0, frame.y1 - frame.y0
         cw, ch = int(fw * 0.3), int(fh * 0.15)
         for name, (x, y) in {

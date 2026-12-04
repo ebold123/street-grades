@@ -180,7 +180,7 @@ def save_crop(ink, box, path, rotate_deg: float = 0.0, pad: int = 14) -> None:
 def run(work: Work, sheet: str) -> str:
     georef = work.read_step(sheet, "georef")
     if georef["status"] != "ok":
-        raise RuntimeError(f"georef status is {georef['status']}; fix it in review first")
+        raise RuntimeError(f"georef status is {georef['status']}; add control points in overrides.yaml")
     affine = np.array(georef["affine"])
     inverse = np.array(georef["inverse"])
     ft_per_px = georef["ft_per_px"]

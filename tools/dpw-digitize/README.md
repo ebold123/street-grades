@@ -4,8 +4,10 @@ Turns San Francisco Public Works' grade-map sheets into a dataset of official st
 grades for street-grades. The sheets are 1-bit scans (400 dpi, drawn at
 1 in = 100 ft) showing the elevation at every intersection, the percent grade of every
 block, grade breaks and right-of-way widths. OpenCV finds the numbers, two open-source
-OCR engines read them (RapidOCR and Tesseract), and a check ties every value to the
-city's street network and tests it against the others.
+OCR engines read them (RapidOCR and Tesseract), a solver picks the readings that fit
+together, and a value is published only when a check independent of that choice
+confirms it. There is no item-by-item review: a committed `overrides.yaml` fixes the
+hard cases, and a hand-checked answer key for sheet 011 measures accuracy.
 
 It runs on Linux, in GitHub Actions ([`dpw-digitize.yml`](../../.github/workflows/dpw-digitize.yml)).
 Nothing is committed: each run's reports, crops and answer keys are workflow artifacts,
@@ -23,14 +25,16 @@ Actions tab > **DPW digitize** > **Run workflow**. Inputs:
 Pull requests that touch the tool run sheets 011 and 090 and post the summary table
 as a PR comment. The jobs:
 
-1. **plan** fetches the keymap index and a CNN snapshot once, so every shard sees the
-   same network, and splits the sheets into shards.
+1. **plan** checks `overrides.yaml`, fetches the keymap index, a CNN snapshot and the
+   right-of-way widths once, so every shard sees the same inputs, and splits the
+   sheets into shards.
 2. **digitize** (one job per shard, in parallel) mirrors its TIFFs and runs prep
    through check, then writes each sheet's `report.json`/`report.html` and
    `answer_key.csv`. TIFFs, OCR results and DEM tiles are kept in the Actions cache.
-3. **publish** merges the shards, re-runs the check across all of them (intersections
-   on a sheet edge appear on both neighbours), writes the summary and exports the
-   values that passed the check (`export --auto`).
+3. **publish** merges the shards, re-runs the solver and check across all of them
+   (intersections on a sheet edge appear on both neighbours), scores the answer keys,
+   writes the summary and exports the accepted values. An override that matched
+   nothing fails the run.
 
 ## Run it locally
 
@@ -44,7 +48,8 @@ uv sync
 uv run dpw-digitize run 011 090      # mirror, then prep -> georef -> detect -> read -> attach -> check
 uv run dpw-digitize report 011 090   # sheets/NNN/report.html and summary.md
 uv run dpw-digitize answer-key 011   # sheets/011/answer_key.csv
-uv run dpw-digitize export --auto    # data/sf-dpw/ (git-ignored) from values that passed
+uv run dpw-digitize score            # against tests/answer_keys/*.csv
+uv run dpw-digitize export           # data/sf-dpw/ (git-ignored) from accepted values
 ```
 
 The tool runs on the newest Python release for which every dependency publishes
@@ -63,13 +68,44 @@ npm run dev
 
 Pass `--cnn` with the digitizer's snapshot so segment IDs match the dataset.
 
+## Accepting values
+
+Every value gets evidence codes from the checks that confirm it:
+
+| Code | Meaning |
+| --- | --- |
+| `grade` | a printed grade on a span this value bounds matches elevation change ÷ property-line length (±0.02) |
+| `xsheet` | a neighbouring sheet reads the same intersection alike |
+| `dem` | the elevation is within 10 ft of the terrain model after the sheet's datum offset |
+| `width` | a printed width matches the right-of-way polygon (±1 ft) |
+| `ocr2` | both OCR engines read the same value (not enough on its own) |
+| `override` | set by `overrides.yaml` |
+
+A value is accepted when it has a code other than `ocr2` and no reason against it of
+severity 3 or more (a grade that misses by 0.05 points, a neighbouring sheet that reads
+the node differently, an out-of-range value), or when an override set it. Everything
+else is unresolved: it is left out of the dataset, so the map keeps its DEM estimate
+there, and the run report lists it with its crop. The solver tries every engine's
+reading (and, for an intersection, a boxed elevation near the circle) for the
+unresolved values and keeps a change when more values are accepted.
+
+## Overrides
+
+`overrides.yaml` holds hand corrections keyed by sheet and CNN, each with a reason:
+an elevation, grade, width or break value, a value to drop, or georeferencing control
+points for a sheet whose automatic fit fails. See the comments at the top of the file
+for the shapes. They apply on every run, so the output is fully determined by the
+scans, the code and this file. An entry that matches nothing fails the run.
+
 ## The answer key
 
 `answer-key 011` writes one row per value the check produced: what was read, the
-confidence, whether the engines agreed, the check's status and reasons, and the crop
-to look at, with an empty `correct_value` column. Fill it in once for sheet 011 (and
-090) in any spreadsheet app. It becomes the fixed answer key that later runs are
-scored against, instead of reviewing sheets item by item.
+value used, the confidence, whether the engines agreed, the status, evidence and
+reasons, and the crop to look at, with an empty `correct_value` column. Fill it in
+once for sheet 011 (and 090): a number, `ok` when `value_read` is right, or `missing`
+for a false detection. Save it as `tests/answer_keys/011.csv`. Every later run is
+scored against it (`dpw-digitize score`, the publish job's summary, MANIFEST.json),
+and `tests/test_answer_keys.py` fails if a wrong value is ever accepted.
 
 ## Steps
 
@@ -85,20 +121,21 @@ given `--force`. Sheets run in parallel, one process per core (`--jobs` to chang
 | `detect` | Finds circles, boxed and oval elevations, word blobs and break ticks; assigns each to a CNN segment with a station and offset; saves crops rotated along the street |
 | `read` | RapidOCR (recognition only, PaddleOCR's model on ONNX Runtime) and Tesseract (single line, digits whitelist), four orientations each; keeps readings that match a digits pattern; records every engine's reading and whether they agree; caches by crop hash and engine version. If Tesseract is missing or fails mid-sheet, carries on with RapidOCR alone and notes it in `read.json` |
 | `attach` | Circles to nodes, unmatched circles and ovals to grade breaks, grades and widths to segments, printed stations to breaks |
-| `check` | Builds blocks (CNN chains between elevation nodes), computes each span's grade from elevation change ÷ property-line length, and checks printed vs computed (±0.02), implied vs measured length (±1 ft), neighbouring sheets, the DEM (±10 ft after the datum offset) and plausible ranges |
-| `report` | Per sheet, the counts at every step (circles, georef, candidates and text skipped off-street, readings by label, agreement, values attached, check results) and every unresolved item with its crop |
+| `check` | Runs the solver: builds blocks (CNN chains between elevation nodes), computes each span's grade from elevation change ÷ property-line length (setbacks from the right-of-way polygons), checks printed vs computed grades, printed widths vs polygons, neighbouring sheets, the DEM and plausible ranges, applies overrides, records evidence and accepts or leaves each value unresolved |
+| `report` | Per sheet, the counts at every step (circles, georef, candidates and text skipped off-street, readings by label, agreement, values attached, accepted/unresolved/missing, evidence, width sources, solver changes, overrides) and every unresolved item with its crop |
 | `answer-key` | The CSV above |
-| `export` | Writes the CSVs and `MANIFEST.json`: with `--auto`, every checked sheet's values that passed; without it, fully reviewed sheets only |
-
-The old `review` page still works but is on its way out: the plan replaces item-by-item
-review with automatic acceptance, an overrides file and the answer key.
+| `score` | Accuracy against `tests/answer_keys/` |
+| `export` | Writes the CSVs, `MANIFEST.json` and the CNN snapshot from every checked sheet's accepted values |
+| `check-overrides` | Parses `overrides.yaml` and lists its entries |
 
 ## Conventions
 
 - **Grades** are measured between property lines: each intersection is level at its
   circled elevation, and a block's graded length is its centreline length minus half
-  the right-of-way width of each cross street (corrected for skew). The width used is
-  the one printed closest to the intersection along the cross street.
+  the right-of-way width of each cross street (corrected for skew). The width comes
+  from DataSF's Right of Way Polygons (h8n7-e4ns): each segment's polygon is close to
+  a rectangle, and its short side is the width. Where a cross street has no usable
+  polygon, the width printed closest to the intersection is used.
 - **Break stations** are snapped to "center block" or to a printed distance from a
   corner when the measured position is within 5 ft; otherwise the check widens its
   tolerance for that span by the position's effect.
@@ -106,16 +143,19 @@ review with automatic acceptance, an overrides file and the answer key.
   011, Filbert St reads 10.8 to 12.0 ft below USGS lidar). It doesn't affect grades.
 - **Stations** in the CSVs are centreline feet from the segment's `from_node_cnn`.
 
-## Output (`data/sf-dpw/`)
+## Output (`data/sf-dpw/`, attached to each `dpw-*` release)
 
 | File | Key | Columns |
 | --- | --- | --- |
-| `nodes.csv` | `cnn` | `elev_ft`, `sheet`, `px_box`, `confidence`, `reviewed_by`, `reviewed_at` |
-| `breaks.csv` | `cnn`, `station_ft` | `from_node_cnn`, `elev_ft`, `kind` (crest, sag, break), `sheet`, `px_box` |
-| `grades.csv` | `cnn`, `span` | `grade_pct_printed`, `see_ref`, `sheet`, `px_box` |
-| `widths.csv` | `cnn` | `row_width_ft`, `kind` (printed or inferred), `sheet`, `px_box` |
-| `sheets.csv` | `sheet` | `tif_url`, `last_modified`, `revised`, `transform`, `fit_rms_ft` |
-| `MANIFEST.json` | | CNN snapshot, tool and OCR versions, counts, check results, review stats |
+| `nodes.csv` | `cnn` | `elev_ft`, `sheet`, `px_box`, `confidence`, `evidence`, `override` |
+| `breaks.csv` | `cnn`, `station_ft` | `from_node_cnn`, `elev_ft`, `kind` (crest, sag, break), `sheet`, `px_box`, `confidence`, `evidence`, `override` |
+| `grades.csv` | `cnn`, `span` | `grade_pct_printed`, `see_ref`, `sheet`, `px_box`, `grade_pct_computed`, `graded_length_ft`, `confidence`, `evidence`, `override` |
+| `widths.csv` | `cnn` | `row_width_ft`, `kind` (row_polygon, printed, inferred or override), `sheet`, `px_box`, `printed_width_ft`, `row_polygon_id`, `confidence`, `evidence`, `override` |
+| `sheets.csv` | `sheet` | `tif_url`, `last_modified`, `revised`, `transform`, `fit_rms_ft`, `georef_method` |
+| `MANIFEST.json` | | every input pinned (dataset IDs, dates, SHA-256 of the CNN and right-of-way downloads, overrides.yaml), tool commit, Python and OCR versions, per-sheet counts and evidence, solver changes, answer-key scores |
+| `cnn_streets.geojson` | | the CNN snapshot the values are keyed to; the map build reads it |
+
+Only accepted values are written. `evidence` lists the codes separated by semicolons.
 
 ## Tests
 
@@ -137,5 +177,6 @@ The first runs in GitHub Actions will show:
   `cnn`, `f_node_cnn`, `t_node_cnn` or the street name are missing.
 - Georeferencing against the real CNN network. It worked on synthetic sheets; circle
   detection finds every intersection on the real 011 and 090.
-- How many values survive each step on real sheets. On a Mac, the old Vision reader
-  left sheet 011 with only 29 review items; `report` shows where values are lost.
+- How much the right-of-way polygons and the solver resolve on real sheets. Before
+  them, sheets 011 and 090 had 150 and 89 values flagged, mostly from OCR
+  disagreement, grade mismatches and printed widths.

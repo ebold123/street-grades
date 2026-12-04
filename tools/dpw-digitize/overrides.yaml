@@ -1,0 +1,29 @@
+# Hand corrections for dpw-digitize, applied on every run. Keyed by sheet and CNN
+# (street-network IDs), never by candidate IDs. Every entry needs a reason. An entry
+# that matches nothing in a run fails the run, so stale ones get noticed.
+# Shapes (see src/dpw_digitize/overrides.py):
+#
+# "011":
+#   - node: 23450000          # intersection CNN
+#     elev_ft: 233
+#     reason: circled 233 reads as 283
+#   - segment: 9542000        # street segment CNN
+#     grade_pct: 31.52
+#     near_station_ft: 150    # only when the segment has several printed grades
+#     reason: decimal point lost
+#   - segment: 9542000
+#     width_ft: 68.75
+#     reason: width label overlaps a lot line
+#   - segment: 9542000
+#     break_elev_ft: 270
+#     near_station_ft: 206
+#     reason: crest circle smudged
+#   - node: 23450000
+#     drop: true
+#     reason: drawn over by a later revision
+#   - control_points:         # when automatic georeferencing fails
+#       - {px: [1520, 2210], cnn: 23450000}
+#       - {px: [6010, 2190], cnn: 23451000}
+#       - {px: [1540, 6630], cnn: 23460000}
+#     reason: few circles on this hillside sheet
+{}

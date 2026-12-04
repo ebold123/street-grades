@@ -11,8 +11,8 @@
 4. Refine with a RANSAC affine fit to the matched nodes, re-match, and refit.
 
 A residual over max_rms_ft, or fewer than min_matches matched circles, marks the
-sheet georef_failed. Review can then supply four or more clicked circles with
-their CNN nodes (review.json "manual_points"), which seed the same refinement.
+sheet georef_failed. Control points in overrides.yaml (three or more circles in
+pixels with their CNN nodes) then seed the same refinement.
 """
 
 from __future__ import annotations
@@ -24,10 +24,11 @@ import cv2
 import numpy as np
 from scipy.spatial import cKDTree
 
+from . import overrides
 from .cnn import Network, load_network
 from .imaging import find_circles, load_ink
 from .mirror import sheet_polygon
-from .work import Work, read_json
+from .work import Work
 
 NOMINAL_FT_PER_PX = 0.25
 SCALES = (0.25, 0.125, 0.5, 0.2, 1 / 3)
@@ -149,7 +150,7 @@ def search(circles_px, node_xy, node_ids, frame, poly) -> tuple[Fit | None, list
 
 
 def from_manual(points: list[dict], circles_px, node_xy, node_ids, network: Network) -> Fit | None:
-    """Fit from reviewer-clicked circles: [{"px": [x, y], "cnn": node}, ...]."""
+    """Fit from override control points: [{"px": [x, y], "cnn": node}, ...]."""
     usable = [p for p in points if int(p["cnn"]) in network.nodes]
     if len(usable) < 3:
         return None
@@ -172,8 +173,7 @@ def run(work: Work, sheet: str, *, max_rms_ft: float = MAX_RMS_FT, min_matches: 
     node_xy = np.array([[n.x, n.y] for n in nodes]) if nodes else np.zeros((0, 2))
     circles_px = np.array([[c.x, c.y] for c in circles]) if circles else np.zeros((0, 2))
 
-    review_path = work.sheet_dir(sheet) / "review.json"
-    manual = read_json(review_path).get("manual_points") if review_path.exists() else None
+    manual = overrides.control_points(overrides.load(), sheet)
     tried: list[dict] = []
     if manual:
         fit = from_manual(manual, circles_px, node_xy, node_ids, network)
@@ -182,7 +182,7 @@ def run(work: Work, sheet: str, *, max_rms_ft: float = MAX_RMS_FT, min_matches: 
 
     ok = fit is not None and fit.rms <= max_rms_ft and len(fit.pairs) >= min_matches
     if manual and fit is not None and fit.rms <= max_rms_ft:
-        ok = True  # the reviewer vouched for the points; the match count gate is waived
+        ok = True  # the override vouches for the points; the match count gate is waived
     matched = {i: (n, d) for i, n, d in (fit.pairs if fit else [])}
     data = {
         "status": "ok" if ok else "georef_failed",

@@ -12,9 +12,10 @@ It also lists every unresolved item (flagged or missing) with its reasons, its
 candidates and its crop.
 
 The answer key is a CSV with one row per value the check produced: what was read,
-how confident, the crop to look at, and an empty correct_value column. Fill it in
-once for sheet 011 (and 090) in any spreadsheet app; it becomes the fixed answer key
-that later runs are scored against.
+the value the solver used, how confident, the crop to look at, and an empty
+correct_value column. Fill it in once for sheet 011 (and 090) in any spreadsheet app
+(a number, "ok" when value_read is right, "missing" for a false detection), save it
+as tests/answer_keys/011.csv, and later runs are scored against it (score.py).
 """
 
 from __future__ import annotations
@@ -104,6 +105,11 @@ def build(work: Work, sheet: str) -> dict:
         "pass": status.get("pass", 0), "flag": status.get("flag", 0), "missing": status.get("missing", 0),
         "blocks": len(check["blocks"]),
         "blocks_pass": sum(1 for b in check["blocks"] if b["status"] == "pass"),
+        "evidence": dict(Counter(code for i in items if i["status"] == "pass" for code in i.get("evidence", []))),
+        "solver": check.get("solver"),
+        "overrides_applied": check.get("overrides_applied", []),
+        "overrides_unused": check.get("overrides_unused", []),
+        "width_sources": dict(Counter(e.get("source", "?") for b in check["blocks"] for e in b["ends"])),
     }
     reasons = Counter()
     for i in items:
@@ -113,6 +119,7 @@ def build(work: Work, sheet: str) -> dict:
     out["check"]["flag_reasons"] = dict(reasons.most_common())
     out["unresolved"] = [
         {"id": i["id"], "kind": i["kind"], "status": i["status"], "value_read": i.get("read_value"),
+         "value_used": i.get("value"), "solver": i.get("solver"),
          "node": i.get("node"), "segment": i.get("segment"), "station_ft": i.get("station_ft"),
          "confidence": i.get("confidence"), "agree": i.get("agree"),
          "reasons": [r["text"] for r in i.get("reasons", [])], "crop": i.get("crop")}
@@ -148,13 +155,13 @@ def one_line(d: dict) -> str:
     return (f"{d['detect']['candidates'].get('circle', 0)} circles, {sum(d['detect']['candidates'].values())} "
             f"candidates -> {d['attach']['nodes']} nodes, {d['attach'].get('grades', 0)} grades, "
             f"{d['attach'].get('widths', 0)} widths -> {c['items']} items: {c['pass']} pass, {c['flag']} flag, "
-            f"{c['missing']} missing")
+            f"{c['missing']} missing (accepted / unresolved / missing)")
 
 
 def summary_markdown(reports: list[dict], title: str = "dpw-digitize run", top_reasons: int = 12) -> str:
     """A table for the Actions job summary and the PR comment."""
-    rows = ["| Sheet | Georef | Circles | Candidates (text skipped) | Read: elev / grade / feet | Agree / one engine / disagree | Attached: nodes / grades / widths / breaks | Items: pass / flag / missing |",
-            "|---|---|---|---|---|---|---|---|"]
+    rows = ["| Sheet | Georef | Circles | Candidates (text skipped) | Read: elev / grade / feet | Agree / one engine / disagree | Attached: nodes / grades / widths / breaks | Accepted / unresolved / missing | Solver changed | Widths: polygon / printed / inferred |",
+            "|---|---|---|---|---|---|---|---|---|---|"]
     for d in reports:
         g = d.get("georef") or {}
         geo = f"{g.get('status', '-')} ({g.get('matches', '-')}, {g.get('rms_ft', '-')} ft)" if g else "-"
@@ -177,10 +184,21 @@ def summary_markdown(reports: list[dict], title: str = "dpw-digitize run", top_r
             cell(ag.get("agree", 0), ag.get("one_engine", 0), ag.get("disagree", 0)) if rd else "-",
             cell(at.get("nodes", 0), at.get("grades", 0), at.get("widths", 0), at.get("breaks", 0)) if at else "-",
             cell(ck.get("pass", 0), ck.get("flag", 0), ck.get("missing", 0)) if ck else f"stopped at {d.get('stopped_at')}",
+            str((ck.get("solver") or {}).get("changed", "-")) if ck else "-",
+            cell(*(ck.get("width_sources", {}).get(k, 0) for k in ("row_polygon", "printed", "inferred"))) if ck else "-",
         ]) + " |")
     engines = next((r["read"]["engines"] for r in reports if r.get("read")), [])
     eng = "; ".join(f"{e['name']} ({e.get('version', '?')}): {e.get('status')}" for e in engines) or "none ran"
     md = f"### {title}\n\n" + "\n".join(rows) + f"\n\nOCR engines: {eng}\n"
+    unused = [f"{d['sheet']}: {u['label']}" for d in reports for u in (d.get("check") or {}).get("overrides_unused", [])]
+    applied = sum(len((d.get("check") or {}).get("overrides_applied", [])) for d in reports)
+    md += f"\nOverrides applied: {applied}" + (f"; **unused (fails the run): {', '.join(unused)}**" if unused else "") + "\n"
+    ev = Counter()
+    for d in reports:
+        ev.update((d.get("check") or {}).get("evidence", {}))
+    if ev:
+        md += "\nEvidence behind accepted values (a value can have several): " + \
+              ", ".join(f"{k} {v}" for k, v in ev.most_common()) + "\n"
     flagged = [d for d in reports if (d.get("check") or {}).get("flag_reasons")]
     if flagged:
         md += ("\n#### Most common flag reasons\n\nCount of flagged items giving each reason "
@@ -194,8 +212,8 @@ def summary_markdown(reports: list[dict], title: str = "dpw-digitize run", top_r
     return md
 
 
-ANSWER_KEY_COLUMNS = ["sheet", "item_id", "kind", "node", "segment", "station_ft", "value_read",
-                      "confidence", "engines_agree", "status", "reasons", "crop", "correct_value", "notes"]
+ANSWER_KEY_COLUMNS = ["sheet", "item_id", "kind", "node", "segment", "station_ft", "value_read", "value_used",
+                      "confidence", "engines_agree", "status", "evidence", "reasons", "crop", "correct_value", "notes"]
 
 
 def answer_key(work: Work, sheet: str, out: Path | None = None) -> Path:
@@ -211,7 +229,9 @@ def answer_key(work: Work, sheet: str, out: Path | None = None) -> Path:
         writer.writerow({
             "sheet": sheet, "item_id": i["id"], "kind": i["kind"], "node": i.get("node"),
             "segment": i.get("segment"), "station_ft": i.get("station_ft"), "value_read": i.get("read_value"),
+            "value_used": i.get("value"),
             "confidence": i.get("confidence"), "engines_agree": i.get("agree"), "status": i["status"],
+            "evidence": ";".join(i.get("evidence") or []),
             "reasons": "; ".join(r["text"] for r in i.get("reasons", [])),
             "crop": i.get("crop"), "correct_value": "", "notes": "",
         })

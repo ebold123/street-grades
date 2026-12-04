@@ -73,20 +73,23 @@ Properties on each block (GeoJSON feature):
 
 Flagged blocks are drawn dashed and gray in the viewer instead of being silently included.
 
-## Official SF grades (local builds only)
+## Official SF grades
 
 San Francisco Public Works publishes surveyed grades as scanned sheets. `tools/dpw-digitize`
-turns them into a reviewed dataset in `data/sf-dpw/` (git-ignored; nothing derived from the
-sheets is published). A local build can use it:
+turns them into a dataset of accepted values, published by the DPW digitize workflow as a
+`dpw-<date>-r<n>` GitHub Release. The deploy workflow downloads the release named by the
+`DPW_DATA_TAG` repository variable, or the newest `dpw-*` release, into `data/sf-dpw/`
+(git-ignored) and builds SF with it; with no release, SF uses DEM estimates only. Roll back
+by setting `DPW_DATA_TAG` to an earlier release. A local build does the same by hand:
 
 ```sh
-npm run data -- sf --dpw ../data/sf-dpw --cnn ~/dpw-work/cnn/streets.geojson
+gh release download <dpw-tag> --dir ../data/sf-dpw
+npm run data -- sf --dpw ../data/sf-dpw --cnn ../data/sf-dpw/cnn_streets.geojson
 ```
 
 Blocks covered by the dataset are drawn on the city's CNN centrelines with the official
 grade and replace the DEM blocks along the same street; everywhere else keeps the DEM
-estimate. `--cnn` should be the digitizer's CNN snapshot so segment IDs match (without it,
-DataSF is fetched and cached). The deploy workflow never passes `--dpw`.
+estimate. `--cnn` is the digitizer's CNN snapshot (in the release) so segment IDs match.
 
 Official blocks keep the fields above (`grade` is the net grade between property lines,
 `max_grade` the steepest span between grade breaks) and add:
@@ -99,6 +102,8 @@ Official blocks keep the fields above (`grade` is the net grade between property
 | `grade_spans` | Printed grade of each span between breaks, e.g. `31.52 / 4.85` |
 | `grade_dem`, `max_grade_dem` | The DEM estimate for the same geometry |
 | `dpw_sheet`, `dpw_revised`, `dpw_sheet_url` | Sheet number, title-block revision, TIFF link |
+| `dpw_evidence` | The checks that confirmed the block's values (`grade`, `xsheet`, `dem`, `width`, `ocr2`), comma separated |
+| `dpw_override` | `true` when `overrides.yaml` set one of the block's values |
 | `flag` | `dpw_conflict` when the reviewed grade and elevations disagree (drawn dashed) |
 | `dpw_missing`, `dpw_see` | A span with no printed grade; a "See Q-..." pointer |
 
