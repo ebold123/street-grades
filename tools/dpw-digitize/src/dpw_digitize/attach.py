@@ -77,7 +77,8 @@ def run(work: Work, sheet: str) -> str:
             if cand.get("near_node") is not None:
                 node_value(cand["near_node"], cand, r, "box")
             elif seg is not None:
-                out["breaks"].append({**base, "value": r["value"], "tick_station": None, "source": "box"})
+                tick = _nearest(ticks_by_seg.get(seg, []), station, TICK_SNAP_FT)
+                out["breaks"].append({**base, "value": r["value"], "tick_station": tick, "source": "box"})
             else:
                 out["unattached"].append({**base, "kind": kind, "value": r["value"]})
         elif kind == "text":
@@ -90,8 +91,6 @@ def run(work: Work, sheet: str) -> str:
                 cls = classify_feet(r["value"], r.get("rotation"), offset)
                 target = {"width": "widths", "sidewalk": "sidewalks", "station": "stations"}[cls]
                 out[target].append({**base, "value": r["value"], "offset_ft": offset})
-
-    _assign_ticks(out["breaks"], ticks_by_seg)
 
     # Printed station dimensions go with the nearest break on the same street.
     for st in out["stations"]:
@@ -110,27 +109,8 @@ def run(work: Work, sheet: str) -> str:
             f"{len(out['breaks'])} breaks, {len(out['unread'])} unread circles")
 
 
-def _assign_ticks(breaks: list[dict], ticks_by_seg: dict[int, list[float]]) -> None:
-    """Snap boxed break elevations to break ticks, one box per tick, closest pairs first.
-
-    A tick marks one break. Letting every box take its nearest tick put several boxes
-    (some of them distance labels) on one tick, giving a block several breaks at one
-    station. A box left without a tick keeps its own measured station.
-    """
-    pairs = []
-    for i, br in enumerate(breaks):
-        if br["source"] != "box" or br["station_ft"] is None:
-            continue
-        for t in ticks_by_seg.get(br["segment"], []):
-            d = abs(t - br["station_ft"])
-            if d <= TICK_SNAP_FT:
-                pairs.append((d, i, t))
-    used_breaks, used_ticks = set(), set()
-    for d, i, t in sorted(pairs):
-        key = (breaks[i]["segment"], t)
-        if i in used_breaks or key in used_ticks:
-            continue
-        breaks[i]["tick_station"] = t
-        used_breaks.add(i)
-        used_ticks.add(key)
-
+def _nearest(values: list[float], target: float | None, limit: float) -> float | None:
+    if target is None or not values:
+        return None
+    best = min(values, key=lambda v: abs(v - target))
+    return best if abs(best - target) <= limit else None
