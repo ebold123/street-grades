@@ -4,7 +4,7 @@ import pytest
 
 from dpw_digitize.blocks import make_profile, setback
 from dpw_digitize.read import combine, normalize, parse, Reading
-from dpw_digitize.attach import classify_feet
+from dpw_digitize.attach import _assign_ticks, classify_feet
 from dpw_digitize.work import sheet_slug
 
 
@@ -163,3 +163,14 @@ def test_overrides_parse_and_match():
                 {"node": 5, "elev_ft": 1, "grade_pct": 2, "reason": "x"}):  # two values
         with pytest.raises(ov.OverrideError):
             ov.parse({"011": [bad]})
+
+
+def test_each_tick_takes_one_boxed_break():
+    breaks = [
+        {"source": "box", "segment": 1, "station_ft": 100.0, "tick_station": None},
+        {"source": "box", "segment": 1, "station_ft": 130.0, "tick_station": None},
+        {"source": "box", "segment": 1, "station_ft": 190.0, "tick_station": None},
+        {"source": "circle", "segment": 1, "station_ft": 101.0, "tick_station": None},
+    ]
+    _assign_ticks(breaks, {1: [105.0, 200.0]})
+    assert [b["tick_station"] for b in breaks] == [105.0, None, 200.0, None]

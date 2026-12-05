@@ -12,6 +12,8 @@ Checks:
   - the same node read alike on neighbouring sheets
   - node elevations within DEM_TOL_FT of the terrain model after the sheet's median offset
   - plausible elevations, grades and widths; printed break stations vs measured ones
+  - break elevations within BREAK_MARGIN_FT of the range of the block's end elevations
+    (others are left out of the block's profile and stay unresolved)
 
 Evidence codes, recorded per value:
   grade   a printed grade on a span this value bounds matches the computed grade
@@ -48,6 +50,8 @@ LENGTH_TOL = 1.0
 LENGTH_REL = 0.02
 DEM_TOL_FT = 10.0
 STATION_TOL_FT = 5.0
+BREAK_MARGIN_FT = 30.0  # a break elevation further than this outside both block ends is a misread
+SAME_STATION_FT = 2.0  # breaks closer than this along a block are at one station
 MEASURED_ERR_FT = 1.0
 NODE_AGREE_FT = 0.05
 SKEW_DEG = 10.0
@@ -285,10 +289,36 @@ def _check_block(chain, network, items, elev, widths_by_seg, node_item, used, fl
                 grades.append((cs, it))
                 used.add(it["id"])
 
-    known_breaks = sorted((cs, float(it["value"])) for cs, it in breaks if it["value"] is not None)
     for cs, it in breaks:
         if it["value"] is None:
             flag(it["id"], "break elevation not read", 5)
+    # A break elevation far outside the block's end elevations is almost always a
+    # station or distance label read as an elevation (0, 14, 18, 22 between corners at
+    # 220-260 ft). Keep it out of the profile so it cannot spoil the spans around it.
+    lo, hi = min(z_a, z_b) - BREAK_MARGIN_FT, max(z_a, z_b) + BREAK_MARGIN_FT
+    kept = []
+    for cs, it in breaks:
+        if it["value"] is not None and not (lo <= float(it["value"]) <= hi):
+            flag(it["id"], f"break elevation {it['value']} ft is more than {BREAK_MARGIN_FT:.0f} ft "
+                           f"outside the block's ends ({z_a} and {z_b} ft); left out of the profile", 4)
+            continue
+        kept.append((cs, it))
+    # Several breaks at one station would give the block zero-length spans and push the
+    # printed grades onto the wrong spans. Keep the most confident reading there; the
+    # others stay unresolved and out of the profile.
+    by_conf = sorted(kept, key=lambda b: -(b[1].get("confidence") or 0))
+    kept, taken = [], []
+    for cs, it in by_conf:
+        if it["value"] is not None:
+            other = next((o for ocs, o in taken if abs(ocs - cs) <= SAME_STATION_FT), None)
+            if other is not None:
+                flag(it["id"], f"another break ({other['value']} ft) is at the same station; "
+                               f"left out of the profile", 3)
+                continue
+            taken.append((cs, it))
+        kept.append((cs, it))
+    breaks = sorted(kept, key=lambda b: b[0])
+    known_breaks = sorted((cs, float(it["value"])) for cs, it in breaks if it["value"] is not None)
 
     # Infer missing setbacks from a printed grade (never counted as an independent check).
     L = chain.length
