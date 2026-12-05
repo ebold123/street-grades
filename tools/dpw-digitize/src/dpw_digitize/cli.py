@@ -154,7 +154,10 @@ def run(sheets: Sheets = None, force: Force = False, work: WorkOpt = default_wor
 @app.command()
 def report(sheets: Sheets = None, work: WorkOpt = default_work_dir(),
            summary: Annotated[Optional[Path], typer.Option(help="Also write the markdown summary here.")] = None,
-           title: Annotated[str, typer.Option(help="Heading for the summary.")] = "dpw-digitize run"):
+           title: Annotated[str, typer.Option(help="Heading for the summary.")] = "dpw-digitize run",
+           unresolved: Annotated[Optional[Path], typer.Option(
+               help="Also write every unresolved value (engines' readings, evidence, reasons) as collapsible "
+                    "markdown tables here.")] = None):
     """Write report.json and report.html per sheet, showing where values were found and lost."""
     w = _work(work)
     targets = [sheet_slug(s) for s in sheets] if sheets else w.sheets_with("prep")
@@ -167,6 +170,8 @@ def report(sheets: Sheets = None, work: WorkOpt = default_work_dir(),
     (w.root / "summary.md").write_text(md)
     if summary:
         summary.write_text(md)
+    if unresolved:
+        unresolved.write_text(report_step.unresolved_markdown(reports))
 
 
 @app.command("answer-key")
