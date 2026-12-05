@@ -135,3 +135,5 @@ nodes (17) and printed grades (18), OCR engines disagree (21).
   alone doesn't unlock spans because the same blocks also have duplicate breaks at one
   station (new idea 10). Next: idea 10 (with the idea-9 filter), or idea 0 if timing is
   cheap to measure. This pass kept nothing; if the next one keeps nothing too, stop.
+
+IN PROGRESS 2026-12-05T01:16Z
