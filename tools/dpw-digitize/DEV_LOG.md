@@ -73,10 +73,22 @@ nodes (17) and printed grades (18), OCR engines disagree (21).
    is also attached on GREENWICH ST 6507002, so one label may sit on two streets);
    VALLEJO 11.15% vs 2.71%, UNION 11.88% vs 22.29%. Probably break elevations not used as
    span ends, or a grade attached to the wrong segment near an intersection.
-9. Break items read as small integers (0, 14, 18, 20, 22, 23 on 011: SOUTHARD PL, MOORE PL,
+9. [TRIED pass 2, reverted: no change in recall or unresolved] Break items read as small integers (0, 14, 18, 20, 22, 23 on 011: SOUTHARD PL, MOORE PL,
    TAYLOR ST, COLUMBUS AVE, CHESTNUT ST, DELGADO PL) are almost certainly station/distance
    labels taken as break elevations. Reject a break elevation far (> ~30 ft) from the
    elevations at both ends of its block, or relabel those as feet.
+10. Several break items at the same station on one block (011: SOUTHARD PL @88 has four,
+   VALPARAISO ST @151.5 three, ALLEN ST @216, RUSSELL ST @97 and CHESTNUT ST 3963000 @147.5
+   two each). Every one goes into the profile, so the block gets zero-length spans and the
+   printed grades land on the wrong spans. Keep one break per station (or let the solver
+   choose which one, scoring by the grade checks) and treat the others as duplicates or
+   labels. Worth re-applying pass 2's idea-9 filter (commit bf8b7b6, reverted in 6047ff5)
+   in the same change, since alone it changed nothing.
+11. CHESTNUT ST 3962000-3963000-3964000: with the bad 122/9 break out of the profile the
+   block computes 0.53% for all four printed grades (0.87, 0.48, 1.45, 4.51), i.e. it has
+   one span where the sheet has four. The breaks 220 / 218.9 / 219.2 / 220 on 3963000 and
+   3964000 are not becoming span ends there: check chain_station / snapping for breaks on
+   multi-segment chains (and whether those breaks belong to another chain).
 
 ## Passes
 
@@ -104,4 +116,22 @@ nodes (17) and printed grades (18), OCR engines disagree (21).
   timing can be measured cheaply, otherwise idea 2 (with ideas 8/9, which look like its
   causes).
 
-IN PROGRESS 2026-12-05 00:16Z
+### Pass 2 (2026-12-05 00:16-00:40Z): idea 9, drop implausible break elevations - reverted
+
+- Change (bf8b7b6): in check._check_block, a break elevation more than 30 ft outside the
+  range of its block's two end elevations got a severity-4 reason ("... left out of the
+  profile") and was not used as a profile point. Synthetic test added.
+- It caught 5 breaks on 011 (ALLEN ST 0, CHESTNUT ST 122->9, MOORE PL 23, SOUTHARD PL 22
+  and 14), none on 090. Not caught: TAYLOR ST 18, COLUMBUS AVE 20/19.09, CHESTNUT ST
+  3960000 18, DELGADO PL 0 (probably on blocks without elevations at both ends, so they
+  never reach a profile).
+- Results, before -> after: 011 accepted 135 -> 135, unresolved 92 -> 92, missing 32 -> 31,
+  answer key 135 correct / 0 wrong / 0 false detections both times, recall 0.5973 ->
+  0.5973; 090 55 / 56 / 13 -> 55 / 56 / 13. Reverted (6047ff5): recall equal and
+  unresolved not fewer. thresholds.json unchanged.
+- Notes for the next pass: the solver switched CHESTNUT's 122 to tesseract's "9" just to
+  get it out of the profile, which made CHESTNUT compute 0.53% for all four printed grades
+  - the block has one span where the sheet has four (new idea 11). Removing bad breaks
+  alone doesn't unlock spans because the same blocks also have duplicate breaks at one
+  station (new idea 10). Next: idea 10 (with the idea-9 filter), or idea 0 if timing is
+  cheap to measure. This pass kept nothing; if the next one keeps nothing too, stop.
