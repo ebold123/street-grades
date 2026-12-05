@@ -77,7 +77,7 @@ nodes (17) and printed grades (18), OCR engines disagree (21).
    TAYLOR ST, COLUMBUS AVE, CHESTNUT ST, DELGADO PL) are almost certainly station/distance
    labels taken as break elevations. Reject a break elevation far (> ~30 ft) from the
    elevations at both ends of its block, or relabel those as feet.
-10. Several break items at the same station on one block (011: SOUTHARD PL @88 has four,
+10. [TRIED pass 3, reverted: no change in recall or unresolved] Several break items at the same station on one block (011: SOUTHARD PL @88 has four,
    VALPARAISO ST @151.5 three, ALLEN ST @216, RUSSELL ST @97 and CHESTNUT ST 3963000 @147.5
    two each). Every one goes into the profile, so the block gets zero-length spans and the
    printed grades land on the wrong spans. Keep one break per station (or let the solver
@@ -89,6 +89,14 @@ nodes (17) and printed grades (18), OCR engines disagree (21).
    one span where the sheet has four. The breaks 220 / 218.9 / 219.2 / 220 on 3963000 and
    3964000 are not becoming span ends there: check chain_station / snapping for breaks on
    multi-segment chains (and whether those breaks belong to another chain).
+12. The blocks with many breaks (ALLEN ST 2193000: 5 spans, all "missing") have no printed
+   grade attached at all, so their breaks can never get grade evidence however the profile
+   is built. Idea 7 (find where those printed grades went) is the real unlock for the 43
+   "no independent check" breaks; do it before more profile work.
+13. Dedupe/one-box-per-tick code from pass 3 is in commit 603b470 (reverted in 56b1e8f):
+   attach._assign_ticks snaps boxes to ticks one per tick; check drops breaks within 2 ft of
+   a more confident one. It separated the stations correctly (SOUTHARD 88 -> 47/69/88/159,
+   VALPARAISO 151.5 -> 88/123/151.5) and is worth re-applying together with idea 7.
 
 ## Passes
 
@@ -136,4 +144,25 @@ nodes (17) and printed grades (18), OCR engines disagree (21).
   station (new idea 10). Next: idea 10 (with the idea-9 filter), or idea 0 if timing is
   cheap to measure. This pass kept nothing; if the next one keeps nothing too, stop.
 
-IN PROGRESS 2026-12-05T01:16Z
+### Pass 3 (2026-12-05 01:16-01:40Z): idea 10, one break per station - reverted
+
+- Change (603b470): attach snapped boxed break elevations to ticks one box per tick
+  (closest pairs first; a box left over keeps its measured station) instead of every box
+  taking its nearest tick within 80 ft; check kept only the most confident of breaks
+  within 2 ft on a block; and the pass-2 filter (bf8b7b6) was re-applied. Unit test added.
+- The duplicates were caused by tick snapping: after the change no two breaks shared a
+  station on 011 (SOUTHARD PL @88 x4 -> 47.3/68.7/88/159.5; VALPARAISO @151.5 x3 ->
+  88/122.6/151.5; ALLEN, RUSSELL, CHESTNUT 3963000 split too), so the same-station rule
+  never fired. The pass-2 filter caught the same 5 breaks as before.
+- Results, before -> after: 011 accepted 135 -> 135, unresolved 92 -> 92, missing 32 -> 31,
+  answer key 135 correct / 0 wrong / 0 false detections both times, recall 0.5973 ->
+  0.5973, solver changed 2 -> 3; 090 55 / 56 / 13 -> 55 / 56 / 13. Reverted (56b1e8f):
+  recall equal and unresolved not fewer. thresholds.json unchanged.
+- Why nothing moved: those blocks have no printed grades attached (ALLEN ST's five spans
+  are all "missing"; SOUTHARD, VALPARAISO, RUSSELL show no grade rows), so better profiles
+  give their breaks no grade evidence. See new ideas 12-13: idea 7 first, then re-apply
+  603b470 with it.
+- Second pass in a row that kept nothing, so the run stops here per the rules.
+
+STOPPED: passes 2 and 3 both kept nothing (2026-12-05 01:40Z). Suggested next step when
+resumed: idea 7 (missing printed grades), then re-apply 603b470 (idea 13).
