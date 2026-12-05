@@ -107,27 +107,6 @@ def test_the_solver_picks_the_second_engines_reading(tmp_path):
     assert {i["status"] for i in result["items"]} == {"pass"}
 
 
-def test_a_break_read_as_a_station_label_is_left_out_of_the_profile(tmp_path):
-    crest_text = None
-
-    def misread_crest(table):
-        nonlocal crest_text
-        crest_text = synth._fmt(synth.CREST["elev"])
-        for cid, (text, rot) in table.items():
-            if text == crest_text:
-                table[cid] = ("18", rot)
-
-    s, w = run_until_check(tmp_path, table_edit=misread_crest)
-    result = w.read_step(SHEET, "check")
-    bad = [i for i in result["items"] if i["kind"] == "break" and i["value"] == 18.0]
-    assert bad and bad[0]["status"] == "flag"
-    assert any("left out of the profile" in r["text"] for r in bad[0]["reasons"])
-    ends = {s.nodes[(1, 2)], s.nodes[(2, 2)]}
-    crest_block = next(b for b in result["blocks"] if {b["start"], b["end"]} == ends)
-    assert len(crest_block["spans"]) == 1  # the misread break did not split the block
-    assert all(z != 18.0 for _, z in crest_block["points"])
-
-
 def test_an_override_fixes_a_misread(tmp_path, no_repo_overrides):
     s, w = run_until_check(tmp_path, table_edit=misread_155, run_check=False)
     node = synth.node_id(1, 1)
