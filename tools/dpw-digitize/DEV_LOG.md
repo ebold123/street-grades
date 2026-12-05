@@ -103,3 +103,5 @@ nodes (17) and printed grades (18), OCR engines disagree (21).
   break elevations are clearly misread station labels (new idea 9). Next: idea 0 only if
   timing can be measured cheaply, otherwise idea 2 (with ideas 8/9, which look like its
   causes).
+
+IN PROGRESS 2026-12-05 00:16Z
