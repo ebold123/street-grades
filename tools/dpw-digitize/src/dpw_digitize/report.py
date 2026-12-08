@@ -117,15 +117,38 @@ def build(work: Work, sheet: str) -> dict:
             for r in {reason_kind(r["text"]) for r in i.get("reasons", [])}:
                 reasons[r] += 1
     out["check"]["flag_reasons"] = dict(reasons.most_common())
+    readings = {r["id"]: r.get("readings") or [] for r in read["results"]}
+    seg_names = {s["cnn"]: s.get("name") for s in detect.get("segments", [])}
+    node_names: dict[int, set] = {}
+    for s in detect.get("segments", []):
+        for n in (s.get("from"), s.get("to")):
+            if n is not None and s.get("name"):
+                node_names.setdefault(int(n), set()).add(s["name"])
     out["unresolved"] = [
         {"id": i["id"], "kind": i["kind"], "status": i["status"], "value_read": i.get("read_value"),
          "value_used": i.get("value"), "solver": i.get("solver"),
          "node": i.get("node"), "segment": i.get("segment"), "station_ft": i.get("station_ft"),
+         "printed_station": i.get("printed_station"),
+         "where": _where(i, seg_names, node_names),
          "confidence": i.get("confidence"), "agree": i.get("agree"),
+         "readings": [{k: r.get(k) for k in ("engine", "rotation", "raw", "conf", "value")}
+                      for r in readings.get(i.get("cand"), [])],
+         "alternatives": i.get("alternatives"),
+         "evidence": i.get("evidence") or [],
          "reasons": [r["text"] for r in i.get("reasons", [])], "crop": i.get("crop")}
         for i in items if i["status"] != "pass"
     ]
     return out
+
+
+def _where(i: dict, seg_names: dict, node_names: dict) -> str | None:
+    """'HYDE ST & UNION ST' for a node, 'HYDE ST' for a value on a segment."""
+    if i.get("node") is not None:
+        names = sorted(node_names.get(int(i["node"]), ()))
+        return " & ".join(names) or None
+    if i.get("segment") is not None:
+        return seg_names.get(i["segment"])
+    return None
 
 
 def reason_kind(text: str) -> str:
@@ -210,6 +233,63 @@ def summary_markdown(reports: list[dict], title: str = "dpw-digitize run", top_r
         for reason, _ in total.most_common(top_reasons):
             md += f"| {reason} | " + " | ".join(str(d["check"]["flag_reasons"].get(reason, 0)) for d in flagged) + " |\n"
     return md
+
+
+def _fmt(v) -> str:
+    if v is None:
+        return ""
+    if isinstance(v, float):
+        return f"{v:g}"
+    return str(v)
+
+
+def _md_cell(text: str) -> str:
+    return text.replace("|", "\\|").replace("\n", " ")
+
+
+def unresolved_markdown(reports: list[dict], max_chars: int = 40000) -> str:
+    """Every unresolved value per sheet, in collapsible tables for the PR comment.
+
+    Workflow artifacts can't always be downloaded, so this is how a reader sees what was
+    read, by which engine, and why each value was left unresolved. Truncated to max_chars
+    (a PR comment holds 65536 characters).
+    """
+    md = ""
+    for d in reports:
+        unresolved = d.get("unresolved") or []
+        if not unresolved:
+            continue
+        order = {"node": 0, "break": 1, "grade": 2, "width": 3}
+        rows = sorted(unresolved, key=lambda u: (order.get(u["kind"], 9), u.get("where") or "", u["id"]))
+        head = (f"\n<details><summary>Sheet {d['sheet']}: {len(rows)} unresolved values</summary>\n\n"
+                "| Item | Kind | Status | Where | Node / segment @ station | Read (used) | Conf | Engines: raw (conf) | "
+                "Evidence | Reasons |\n|---|---|---|---|---|---|---|---|---|---|\n")
+        body = ""
+        shown = 0
+        for u in rows:
+            loc = str(u["node"]) if u.get("node") is not None else f"{_fmt(u.get('segment'))} @ {_fmt(u.get('station_ft'))}"
+            if u.get("printed_station") is not None:
+                loc += f" (printed {_fmt(u['printed_station'])})"
+            val = _fmt(u.get("value_read"))
+            if u.get("value_used") != u.get("value_read"):
+                val += f" ({_fmt(u.get('value_used'))})"
+            if u.get("alternatives"):
+                val += " alt " + ", ".join(_fmt(a.get("value") if isinstance(a, dict) else a) for a in u["alternatives"])
+            engines = "; ".join(f"{r.get('engine')}: {r.get('raw')!s} ({_fmt(r.get('conf'))})" for r in u.get("readings") or [])
+            line = "| " + " | ".join(_md_cell(x) for x in [
+                u["id"], u["kind"], u["status"], u.get("where") or "", loc, val, _fmt(u.get("confidence")),
+                engines, ", ".join(u.get("evidence") or []), "; ".join(u.get("reasons") or []),
+            ]) + " |\n"
+            if len(md) + len(head) + len(body) + len(line) > max_chars:
+                break
+            body += line
+            shown += 1
+        if shown < len(rows):
+            body += f"\n{len(rows) - shown} more not shown (comment size limit).\n"
+        md += head + body + "\n</details>\n"
+        if shown < len(rows):
+            break
+    return ("\n#### Unresolved values\n" + md) if md else ""
 
 
 ANSWER_KEY_COLUMNS = ["sheet", "item_id", "kind", "node", "segment", "station_ft", "value_read", "value_used",
